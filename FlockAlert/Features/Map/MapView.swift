@@ -13,6 +13,7 @@ struct MapView: View {
     @State private var showFilters = false
     @State private var showZoomHint = true
     @State private var showDonation = false
+    @State private var shareCluster: CityCluster?
 
     var body: some View {
         ZStack {
@@ -84,6 +85,9 @@ struct MapView: View {
         .sheet(isPresented: $showDonation) {
             DonationView().environmentObject(SubscriptionManager.shared)
         }
+        .sheet(item: $shareCluster) { cluster in
+            ShareSheet(items: [clusterShareText(cluster)])
+        }
         .onAppear {
             viewModel.setup(appState: appState, modelContext: modelContext)
         }
@@ -92,6 +96,17 @@ struct MapView: View {
             guard let loc else { return }
             viewModel.centerOnUserIfNeeded(loc)
         }
+    }
+
+    /// Shareable caption when someone taps a city bubble — the count is the hook.
+    private func clusterShareText(_ c: CityCluster) -> String {
+        let place = c.state.isEmpty ? c.city : "\(c.city), \(c.state)"
+        return """
+        📷 \(place) has \(c.count.formatted()) surveillance cameras watching you.
+
+        👁️ See the ones near you — free:
+        https://flockalertapp.com
+        """
     }
 
     // MARK: - Map content (extracted to avoid type-checker timeouts)
@@ -106,6 +121,10 @@ struct MapView: View {
                 ForEach(viewModel.cityClusters) { cluster in
                     Annotation("", coordinate: cluster.coordinate, anchor: .bottom) {
                         CityClusterPin(cluster: cluster)
+                            .onTapGesture {
+                                shareCluster = cluster
+                                HapticManager.impact(.light)
+                            }
                     }
                 }
             } else {

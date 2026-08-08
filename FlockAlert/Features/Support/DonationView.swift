@@ -77,6 +77,7 @@ struct DonationView: View {
                     impactBlock
                     ctaBlock
                     footer
+                    legalFooter
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 8)
@@ -287,6 +288,33 @@ struct DonationView: View {
                 .padding(.top, 2)
         }
         .padding(.top, 20)
+    }
+
+    /// Required subscription disclosure + functional legal links (App Store Guideline 3.1.2).
+    /// Auto-renewable subscriptions must surface renewal terms and links to the
+    /// Privacy Policy and Terms of Use (EULA) inside the purchase flow.
+    private var legalFooter: some View {
+        VStack(spacing: 10) {
+            Text("Support is a monthly auto-renewing subscription at the price you select. Payment is charged to your Apple ID at confirmation. It renews automatically unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in your App Store account settings.")
+                .font(.system(size: 10))
+                .foregroundStyle(Color.flockTextSub.opacity(0.6))
+                .multilineTextAlignment(.center)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 18) {
+                if let terms = URL(string: AppConfiguration.termsOfUseURL) {
+                    Link("Terms of Use", destination: terms)
+                }
+                if let privacy = URL(string: AppConfiguration.privacyPolicyURL) {
+                    Link("Privacy Policy", destination: privacy)
+                }
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Color.flockPrimary)
+        }
+        .padding(.top, 18)
+        .padding(.horizontal, 6)
     }
 
     private func perkRow(_ icon: String, _ text: String) -> some View {

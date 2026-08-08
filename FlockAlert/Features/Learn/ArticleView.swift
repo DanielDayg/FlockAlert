@@ -2,6 +2,19 @@ import SwiftUI
 
 struct ArticleView: View {
     let article: Article
+    @State private var showShare = false
+
+    /// Shareable caption — spreads the article + drives downloads via the site link.
+    private var shareText: String {
+        """
+        \(article.title)
+
+        \(article.intro)
+
+        👁️ See the surveillance cameras watching YOUR area — free:
+        https://flockalertapp.com
+        """
+    }
 
     var body: some View {
         ZStack {
@@ -55,6 +68,26 @@ struct ArticleView: View {
                         }
                     }
 
+                    // Share CTA — turn awareness into spread
+                    Button {
+                        showShare = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 16, weight: .bold))
+                            Text("Share this — wake someone up")
+                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                        }
+                        .foregroundStyle(Color.flockBG)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 15)
+                        .background(Color.flockPrimary)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+
                     // Disclaimer
                     VStack(alignment: .leading, spacing: 8) {
                         Label("Editorial Note", systemImage: "info.circle")
@@ -74,6 +107,19 @@ struct ArticleView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showShare = true
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .foregroundStyle(Color.flockPrimary)
+                }
+            }
+        }
+        .sheet(isPresented: $showShare) {
+            ShareSheet(items: [shareText])
+        }
         .preferredColorScheme(.dark)
     }
 }

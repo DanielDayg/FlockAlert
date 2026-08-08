@@ -27,6 +27,13 @@ enum AppConfiguration {
     // Guaranteed to work with zero Apple review and 0% platform cut. Leave empty to hide
     // the web-donation option; set the URL once the page exists to switch it on instantly.
     static let webDonationURL = "https://buymeacoffee.com/kyrad"
+
+    // MARK: Legal (REQUIRED in the subscription flow — App Store Guideline 3.1.2)
+    // Apps offering auto-renewable subscriptions must show functional links to a
+    // privacy policy and Terms of Use (EULA) inside the app's purchase flow.
+    // These match the URLs already registered on the App Store product page.
+    static let privacyPolicyURL = "https://danieldayg.github.io/FlockAlert/privacy.html"
+    static let termsOfUseURL    = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
 }
 
 // MARK: - Subscription Tier

@@ -10,8 +10,6 @@ struct ProPaywallView: View {
     @State private var isLoadingProducts = true
     @State private var errorMessage: String?
     @State private var loadFailed = false
-    @State private var showPrivacyPolicy = false
-    @State private var showTerms = false
 
     // Promo code
     @State private var showPromoEntry = false
@@ -307,11 +305,16 @@ struct ProPaywallView: View {
                     .padding(.bottom, 12)
 
                     // ── Required legal links (guideline 3.1.2c) ───────
+                    // Functional links to the real Privacy Policy and Terms of Use
+                    // (EULA) registered on the App Store product page — Apple requires
+                    // these to open the actual documents from the purchase flow.
                     HStack(spacing: 16) {
-                        Button("Privacy Policy") { showPrivacyPolicy = true }
-                            .underline()
-                        Button("Terms of Use") { showTerms = true }
-                            .underline()
+                        if let privacy = URL(string: AppConfiguration.privacyPolicyURL) {
+                            Link("Privacy Policy", destination: privacy).underline()
+                        }
+                        if let terms = URL(string: AppConfiguration.termsOfUseURL) {
+                            Link("Terms of Use", destination: terms).underline()
+                        }
                     }
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color.flockPrimary.opacity(0.8))
@@ -321,8 +324,6 @@ struct ProPaywallView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .task { await loadProducts() }
-        .sheet(isPresented: $showPrivacyPolicy) { PrivacyPolicyView() }
-        .sheet(isPresented: $showTerms) { DisclaimerView() }
         .preferredColorScheme(.dark)
     }
 
