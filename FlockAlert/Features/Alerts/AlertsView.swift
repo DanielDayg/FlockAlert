@@ -11,6 +11,14 @@ struct AlertsView: View {
     @State private var showPaywall = false
     @State private var showMap = false
 
+    /// Alert events from the last 7 days — powers the shareable weekly recap.
+    private var recentWeekEvents: [AlertEvent] {
+        let weekAgo = Date().addingTimeInterval(-7 * 24 * 3600)
+        return events.filter { $0.timestamp > weekAgo }
+    }
+    private var thisWeekCount: Int { recentWeekEvents.count }
+    private var thisWeekCities: Int { Set(recentWeekEvents.compactMap { $0.cameraCity }).count }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -45,6 +53,11 @@ struct AlertsView: View {
                             .background(Color.flockPrimary.opacity(0.1))
                         }
                         .buttonStyle(.plain)
+                    }
+
+                    // ── Weekly surveillance recap — shareable ───────────
+                    if thisWeekCount > 0 {
+                        WeeklyReportShareBar(count: thisWeekCount, cities: thisWeekCities)
                     }
 
                     // ── List / Map toggle ───────────────────────────────

@@ -51,12 +51,15 @@ struct ReportNotificationService {
 
     func notifyCameraVerification(
         cameraID: String,
-        userName: String,
+        userName: String,   // intentionally NOT sent — see privacy note below
         hasPhoto: Bool,
         note: String?
     ) {
+        // Privacy: ntfy.sh topics are publicly readable, so we never put user
+        // identity on the wire. No usernames, no personal info — only the
+        // anonymous camera facts. Keeps the "your data stays on your phone"
+        // promise honest even for our internal report feed.
         var lines = [
-            "Submitted by: \(userName)",
             "Photo attached: \(hasPhoto ? "Yes ✓" : "No")",
             "Camera ID: \(cameraID)"
         ]

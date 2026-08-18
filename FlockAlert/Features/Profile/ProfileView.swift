@@ -465,6 +465,49 @@ private struct SignedInProfile: View {
                     .padding(20)
                 }
 
+                // ── Supporter reward card (prominent for donors) ───────
+                if subscriptionManager.isSupporter {
+                    GlassCard(cornerRadius: 20) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(spacing: 12) {
+                                ZStack {
+                                    Circle()
+                                        .fill(Color.flockPrimary.opacity(0.15))
+                                        .frame(width: 46, height: 46)
+                                    Image(systemName: "checkmark.seal.fill")
+                                        .font(.system(size: 22, weight: .bold))
+                                        .foregroundStyle(Color.flockPrimary)
+                                }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Founding Supporter")
+                                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                                        .foregroundStyle(Color.flockText)
+                                    Text("You help keep Flock Alert free for everyone 💙")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(Color.flockTextSub)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 0)
+                            }
+
+                            Divider().background(Color.white.opacity(0.06))
+
+                            HStack(spacing: 10) {
+                                Image(systemName: "bubble.left.and.bubble.right.fill")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Color.flockPrimary)
+                                    .frame(width: 20)
+                                Text("A direct line to the team — ideas, questions, or partnerships. Reach out anytime.")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Color.flockTextSub)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                            }
+                        }
+                        .padding(16)
+                    }
+                }
+
                 // ── Stats Row ──────────────────────────────────────────
                 HStack(spacing: 10) {
                     ProfileStatPill(value: "\(profile.camerasReported)", label: "Cameras", icon: "camera.fill", color: .flockPrimary)

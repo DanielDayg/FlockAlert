@@ -1,6 +1,7 @@
 import SwiftUI
 import CoreLocation
 import Combine
+import WidgetKit
 
 @MainActor
 final class AppState: ObservableObject {
@@ -148,9 +149,17 @@ final class AppState: ObservableObject {
         } else {
             visibilityStatus = "—"
         }
-        // Keep widget in sync with current nearby camera presence
+    }
+
+    /// Writes the REAL number of cameras near the user (within ~5 miles) to the
+    /// shared app group so the home-screen widget can show "247 near you" instead
+    /// of a useless 0/1. Only reloads the widget when the number actually changes.
+    func updateWidgetNearbyCount(_ count: Int) {
         let defaults = UserDefaults(suiteName: "group.com.flockalert.app")
-        defaults?.set(camera != nil ? 1 : 0, forKey: "nearbyCameraCount")
+        let existing = defaults?.integer(forKey: "nearbyCameraCount") ?? -1
+        guard existing != count else { return }
+        defaults?.set(count, forKey: "nearbyCameraCount")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func visibilityLabel(camera: Camera, distance: Double) -> String {

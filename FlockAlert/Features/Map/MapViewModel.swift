@@ -341,9 +341,22 @@ final class MapViewModel: ObservableObject {
         let fenceList = nearby
             .sorted { location.distance(from: $0.clLocation) < location.distance(from: $1.clLocation) }
 
+        // Real "cameras near you" count for the home-screen widget — active
+        // cameras within 5 miles. Uses a wider grid slice than the alert radius.
+        let widgetRadiusM = 8047.0  // 5 miles
+        let wideSlice = spatialGrid.cameras(
+            near: location.coordinate,
+            latDelta: 0.16,   // ~18 km box, safely covers a 5-mile radius
+            lngDelta: 0.18
+        )
+        let nearbyCount = wideSlice.filter {
+            $0.isActive && location.distance(from: $0.clLocation) <= widgetRadiusM
+        }.count
+
         await MainActor.run { [weak self] in
             guard let self, let appState = self.appState else { return }
             appState.updateNearestCamera(showNearest, distance: showDistance)
+            appState.updateWidgetNearbyCount(nearbyCount)
             appState.geofenceManager.refresh(with: Array(fenceList.prefix(20)), radius: radius)
         }
     }

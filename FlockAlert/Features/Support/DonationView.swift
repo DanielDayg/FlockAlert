@@ -71,6 +71,7 @@ struct DonationView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     header
+                    founderCard
                     valueBanner
                     amountBlock
                     slider
@@ -85,8 +86,8 @@ struct DonationView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .overlay(alignment: .top) {
-            if showThanks { thanksBanner }
+        .overlay {
+            if showThanks { thanksFromKyra }
         }
         .onAppear {
             selection = Double(recommendedIndex)
@@ -117,6 +118,61 @@ struct DonationView: View {
                 .padding(.horizontal, 8)
         }
         .padding(.bottom, 26)
+    }
+
+    /// Founder's note — a real face + honest story converts far better than button
+    /// copy. Uses the "founderKyra" image asset once it's added to the asset catalog;
+    /// shows a tasteful placeholder until then, so this ships now.
+    private var founderCard: some View {
+        VStack(spacing: 12) {
+            Group {
+                if let ui = UIImage(named: "founderKyra") {
+                    Image(uiImage: ui).resizable().scaledToFill()
+                } else {
+                    ZStack {
+                        Color.flockPrimary.opacity(0.15)
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 32))
+                            .foregroundStyle(Color.flockPrimary.opacity(0.55))
+                    }
+                }
+            }
+            .frame(width: 84, height: 84)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(Color.flockPrimary.opacity(0.35), lineWidth: 2))
+
+            Text("KYRA · FOUNDER")
+                .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                .tracking(1.2)
+                .foregroundStyle(Color.flockPrimary)
+
+            Text(founderNote)
+                .font(.system(size: 13.5))
+                .foregroundStyle(Color.flockTextSub)
+                .multilineTextAlignment(.center)
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .background(Color.flockPrimary.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .strokeBorder(Color.flockPrimary.opacity(0.15), lineWidth: 1)
+        )
+        .padding(.bottom, 20)
+    }
+
+    private var founderNote: String {
+        """
+        Hi, I'm Kyra, and I own Flock Alert.
+
+        I was born in the US but grew up in Australia, and spent some time studying in England. What shocked me over there wasn't the cameras themselves. It was that nobody seemed to notice them anymore. Everyone had just gotten used to being watched.
+
+        Now I'm back in the US, and I don't want to watch the same thing happen here. These cameras log everywhere, without a warrant and without your consent. That's not just invasive; it's unconstitutional.
+
+        So we built Flock Alert to make them impossible to ignore, and it's free for everyone. If it's earned a spot on your phone, a few dollars keeps it free for the next person. Thank you 💙
+        """
     }
 
     /// The concrete "value" hook — how many cameras Flock Alert is showing the
@@ -331,20 +387,75 @@ struct DonationView: View {
         .padding(.horizontal, 20)
     }
 
-    private var thanksBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "heart.fill").foregroundStyle(Color.flockPrimary)
-            Text("Thank you for supporting the flock 💙")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.flockText)
+    /// The reward for donating: a personal thank-you from Kyra, with her face,
+    /// plus confirmation the Supporter badge is now theirs. Stays up until "Done".
+    private var thanksFromKyra: some View {
+        ZStack {
+            Color.black.opacity(0.78).ignoresSafeArea()
+
+            VStack(spacing: 16) {
+                Group {
+                    if let ui = UIImage(named: "founderKyra") {
+                        Image(uiImage: ui).resizable().scaledToFill()
+                    } else {
+                        ZStack {
+                            Color.flockPrimary.opacity(0.15)
+                            Image(systemName: "person.fill")
+                                .font(.system(size: 28))
+                                .foregroundStyle(Color.flockPrimary.opacity(0.55))
+                        }
+                    }
+                }
+                .frame(width: 78, height: 78)
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(Color.flockPrimary.opacity(0.5), lineWidth: 2))
+
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.seal.fill")
+                    Text("You're a Supporter now")
+                }
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.flockPrimary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(Color.flockPrimary.opacity(0.12))
+                .clipShape(Capsule())
+
+                Text("Thank you, truly.")
+                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.flockText)
+
+                Text("You just kept Flock Alert free for the next person who needs it, and that's the whole reason we built it. It genuinely means the world to us.\n\n— Kyra 💙")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color.flockTextSub)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Button {
+                    withAnimation { showThanks = false }
+                    dismiss()
+                } label: {
+                    Text("Done")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color.flockBG)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(Color.flockPrimary)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .padding(.top, 4)
+            }
+            .padding(24)
+            .background(Color.flockSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20)
+                    .strokeBorder(Color.flockPrimary.opacity(0.25), lineWidth: 1)
+            )
+            .padding(.horizontal, 32)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .background(Color.flockSurface2)
-        .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(Color.flockPrimary.opacity(0.4), lineWidth: 1))
-        .padding(.top, 12)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .transition(.opacity)
     }
 
     // MARK: - Copy
@@ -384,9 +495,9 @@ struct DonationView: View {
         do {
             try await subscriptionManager.donate(package: pkg)
             HapticManager.notification(.success)
-            withAnimation(.spring(response: 0.4)) { showThanks = true }
-            try? await Task.sleep(nanoseconds: 1_800_000_000)
-            dismiss()
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { showThanks = true }
+            // The personal thank-you from Kyra stays up until the supporter taps
+            // "Done" — this moment is the reward, so we don't rush it away.
         } catch let e as PurchaseError {
             if case .purchaseCancelled = e { return }
             errorText = e.errorDescription

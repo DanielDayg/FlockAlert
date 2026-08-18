@@ -41,6 +41,7 @@
 		7B96CC0C0007824A10D13EEA /* SubscriptionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3D30E1497E403DD34DA7E16 /* SubscriptionManager.swift */; };
 		818FFCAE176D328C68AA503C /* BirdChirpPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE1B1CB74382811DA8D23D39 /* BirdChirpPlayer.swift */; };
 		843EC34179971C4BBE88A3E9 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 905669A1AEED2C58E118B2A9 /* RevenueCat */; };
+		8496844EF9139FBA1A870101 /* WeeklyReportCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67337B77AF737A323A90B901 /* WeeklyReportCard.swift */; };
 		90E3B333F020866DB465045B /* RouteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7201FFC591B7368D08CFEC83 /* RouteView.swift */; };
 		91D61650607EEF1003BB2EFC /* CameraPin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F28C136ED1FC2F572805E62 /* CameraPin.swift */; };
 		9FD0330DCF80885352D0BDD0 /* SyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50ED8D3664BBDC232F0F1E29 /* SyncManager.swift */; };
@@ -114,6 +115,7 @@
 		58549C770178EF2C0A04A5C3 /* FlockAlert.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FlockAlert.entitlements; sourceTree = "<group>"; };
 		5EF2C41C3BD68C469DE68BB0 /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
 		5FCE31C14731E4B5CAF50E50 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		67337B77AF737A323A90B901 /* WeeklyReportCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReportCard.swift; sourceTree = "<group>"; };
 		69CFC8ACC78BD37E819217EF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6E9A13CC44F941052832C78F /* MapViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapViewModel.swift; sourceTree = "<group>"; };
 		7201FFC591B7368D08CFEC83 /* RouteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteView.swift; sourceTree = "<group>"; };
@@ -324,6 +326,7 @@
 				39BFF38195E3B0B1510BAC35 /* AlertSettingsView.swift */,
 				B06DFBD338264A54A80E8591 /* AlertsView.swift */,
 				9631BF00F393B25FB7E197BA /* ProximityBannerView.swift */,
+				67337B77AF737A323A90B901 /* WeeklyReportCard.swift */,
 			);
 			path = Alerts;
 			sourceTree = "<group>";
@@ -548,6 +551,7 @@
 				20C974D3BB98A4E451A719D6 /* Theme.swift in Sources */,
 				348B445F01C3A9CD7C0E6BE8 /* UpdateChecker.swift in Sources */,
 				C2E05A50D7B44A02ED5EF7A9 /* UserProfile.swift in Sources */,
+				8496844EF9139FBA1A870101 /* WeeklyReportCard.swift in Sources */,
 				DE57D4AB56C7E63494CFF5FF /* WeeklyReportManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
