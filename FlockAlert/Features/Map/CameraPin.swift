@@ -21,7 +21,7 @@ struct CameraPin: View {
 
     var body: some View {
         ZStack(alignment: .center) {
-            // ── FOV arc — shown when facing direction is known ──────
+            // ── FOV arc, shown when facing direction is known ──────
             if let facing = camera.facingDirection {
                 FOVArc(
                     facingDegrees: facing,
@@ -32,7 +32,7 @@ struct CameraPin: View {
                 .opacity(isSelected ? 0.55 : 0.30)
             }
 
-            // ── Pulse ring — only when alerting or selected ─────────
+            // ── Pulse ring, only when alerting or selected ─────────
             if isSelected || isActive {
                 Circle()
                     .fill(pinColor.opacity(0.13))

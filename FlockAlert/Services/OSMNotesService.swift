@@ -1,7 +1,7 @@
 import Foundation
 
 /// Contributes camera reports back to OpenStreetMap the community-sanctioned way:
-/// by creating an OSM *Note* — a "please verify this" flag for mappers — rather than
+/// by creating an OSM *Note*, a "please verify this" flag for mappers, rather than
 /// writing map nodes directly. Direct automated node edits of unverified, possibly
 /// duplicate points would pollute the map and get the account blocked by OSM's Data
 /// Working Group (which would poison the very data this app reads). Notes are exactly
@@ -11,7 +11,7 @@ struct OSMNotesService {
 
     private let endpoint = "https://api.openstreetmap.org/api/0.6/notes"
 
-    /// Creates an anonymous OSM Note at the coordinate. Best-effort — any failure is
+    /// Creates an anonymous OSM Note at the coordinate. Best-effort, any failure is
     /// swallowed so a missed note never blocks the user's local report.
     @discardableResult
     func submitCameraNote(

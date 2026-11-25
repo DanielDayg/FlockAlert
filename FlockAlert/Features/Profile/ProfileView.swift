@@ -14,7 +14,47 @@ struct ProfileView: View {
 
                 ScrollView {
                     VStack(spacing: 16) {
-                        // ── Have I Been Flocked? — headline feature ────────
+                        // ── The Movement, headline celebration feature ────
+                        NavigationLink(destination: MovementView()) {
+                            GlassCard(cornerRadius: 16) {
+                                HStack(spacing: 14) {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(Color.flockSafe.opacity(0.15))
+                                            .frame(width: 44, height: 44)
+                                        Image(systemName: "flag.2.crossed.fill")
+                                            .font(.system(size: 19, weight: .semibold))
+                                            .foregroundStyle(Color.flockSafe)
+                                    }
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 6) {
+                                            Text("The Movement")
+                                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                                .foregroundStyle(Color.flockText)
+                                            Text("\(MovementData.communitiesCount)+")
+                                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                                .foregroundStyle(Color.flockSafe)
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 2)
+                                                .background(Color.flockSafe.opacity(0.15))
+                                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                                        }
+                                        Text("Communities that have kicked Flock out, and how yours can too")
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(Color.flockTextSub)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(Color.flockTextSub)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        // ── Have I Been Flocked?, headline feature ────────
                         NavigationLink(destination: HaveIBeenFlockedView()) {
                             GlassCard(cornerRadius: 16) {
                                 HStack(spacing: 14) {
@@ -45,7 +85,38 @@ struct ProfileView: View {
                         }
                         .buttonStyle(.plain)
 
-                        // ── Route Planner — visible to everyone ────────────
+                        // ── Check a Place, exposure for any location ──────
+                        NavigationLink(destination: PlaceExposureView()) {
+                            GlassCard(cornerRadius: 16) {
+                                HStack(spacing: 14) {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(Color.flockPrimary.opacity(0.15))
+                                            .frame(width: 44, height: 44)
+                                        Image(systemName: "mappin.and.ellipse")
+                                            .font(.system(size: 20, weight: .semibold))
+                                            .foregroundStyle(Color.flockPrimary)
+                                    }
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text("Check a Place")
+                                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                            .foregroundStyle(Color.flockText)
+                                        Text("How many cameras watch your school, gym, or any address")
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(Color.flockTextSub)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(Color.flockTextSub)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        // ── Route Planner, visible to everyone ────────────
                         NavigationLink(destination: RouteView()) {
                             GlassCard(cornerRadius: 16) {
                                 HStack(spacing: 14) {
@@ -89,7 +160,7 @@ struct ProfileView: View {
                         }
                         .buttonStyle(.plain)
 
-                        // ── Leaderboard — visible to everyone ──────────────
+                        // ── Leaderboard, visible to everyone ──────────────
                         NavigationLink(destination: LeaderboardView().environmentObject(subscriptionManager)) {
                             GlassCard(cornerRadius: 16) {
                                 HStack(spacing: 14) {
@@ -306,7 +377,7 @@ private struct SignInPrompt: View {
                 }
                 .padding(.horizontal, 20)
 
-                Text("Guest accounts are local only — progress won't sync across devices.")
+                Text("Guest accounts are local only, progress won't sync across devices.")
                     .font(.system(size: 11))
                     .foregroundStyle(Color.flockTextSub.opacity(0.6))
                     .multilineTextAlignment(.center)
@@ -497,7 +568,7 @@ private struct SignedInProfile: View {
                                     .font(.system(size: 13))
                                     .foregroundStyle(Color.flockPrimary)
                                     .frame(width: 20)
-                                Text("A direct line to the team — ideas, questions, or partnerships. Reach out anytime.")
+                                Text("A direct line to the team, ideas, questions, or partnerships. Reach out anytime.")
                                     .font(.system(size: 12))
                                     .foregroundStyle(Color.flockTextSub)
                                     .fixedSize(horizontal: false, vertical: true)

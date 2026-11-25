@@ -40,7 +40,7 @@ final class AlertDispatcher {
         }
     }
 
-    // MARK: - Stage 2: In Camera View — Pro only
+    // MARK: - Stage 2: In Camera View, Pro only
 
     func dispatchInView(camera: Camera, mode: AlertMode, voice: Bool) {
         guard SubscriptionManager.shared.isPro else { return }   // Pro feature
@@ -85,7 +85,7 @@ final class AlertDispatcher {
         content.sound = UNNotificationSound(named: UNNotificationSoundName("tweet.caf"))
         content.categoryIdentifier  = "CAMERA_IN_VIEW"
         // .critical requires the critical-alerts entitlement (manual Apple approval) which this app
-        // doesn't hold — iOS downgrades it and App Review flags it. Use .timeSensitive, which matches
+        // doesn't hold, iOS downgrades it and App Review flags it. Use .timeSensitive, which matches
         // our com.apple.developer.usernotifications.time-sensitive entitlement and still breaks through
         // Focus modes.
         content.interruptionLevel   = .timeSensitive

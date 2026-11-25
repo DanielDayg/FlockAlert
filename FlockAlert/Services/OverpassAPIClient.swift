@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 
 // Fetches ALPR/surveillance camera data from OpenStreetMap via Overpass API.
-// The API requires a User-Agent header — requests without one return 406.
+// The API requires a User-Agent header, requests without one return 406.
 
 struct OverpassAPIClient {
     static let shared = OverpassAPIClient()
@@ -19,7 +19,7 @@ struct OverpassAPIClient {
     private var session: URLSession = {
         let config = URLSessionConfiguration.default
         // Fail fast: this data loads while the user watches the map. A mirror that
-        // hasn't answered in ~18s isn't worth waiting on — another mirror (queried
+        // hasn't answered in ~18s isn't worth waiting on, another mirror (queried
         // in parallel) has almost certainly already responded.
         config.timeoutIntervalForRequest = 18
         config.timeoutIntervalForResource = 25
@@ -81,7 +81,7 @@ struct OverpassAPIClient {
         // sequentially (the old approach) meant one slow/throttled mirror could
         // stall a city load for over a minute before the next was even tried.
         // Firing them together returns as soon as the fastest healthy mirror
-        // responds — typically a few seconds. One retry pass covers the case where
+        // responds, typically a few seconds. One retry pass covers the case where
         // every mirror is momentarily rate-limited (429/504), which recovers fast.
         for attempt in 0..<2 {
             if let cameras = await raceMirrors(query: query) {

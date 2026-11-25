@@ -28,10 +28,15 @@ struct ReportCameraView: View {
     // Photo
     @State private var selectedPhotos: [PhotosPickerItem] = []
     @State private var photoImages: [UIImage] = []
+    @State private var showCamera = false
 
     // Submit
     @State private var isSubmitting = false
     @State private var showSuccess = false
+
+    /// Running tally of how many cameras this user has contributed, powers the
+    /// "you're helping" moment that turns reporters into repeat contributors.
+    @AppStorage("cameraReportsSubmitted") private var reportsSubmitted: Int = 0
 
     var body: some View {
         NavigationStack {
@@ -41,17 +46,22 @@ struct ReportCameraView: View {
                 ScrollView {
                     VStack(spacing: 20) {
 
-                        // ── One-tap quick report ─────────────────────────
-                        Button(action: quickSubmit) {
+                        // ── Hero: photograph the camera ──────────────────
+                        Button {
+                            HapticManager.impact(.medium)
+                            showCamera = true
+                        } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: "bolt.fill")
-                                    .font(.system(size: 18, weight: .bold))
+                                Image(systemName: "camera.viewfinder")
+                                    .font(.system(size: 20, weight: .bold))
                                     .foregroundStyle(Color.flockBG)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Camera here — one tap")
+                                    Text(photoImages.isEmpty ? "Photograph the camera" : "Photo added ✓, take another")
                                         .font(.system(size: 15, weight: .bold))
                                         .foregroundStyle(Color.flockBG)
-                                    Text("Reports at your location & flags it on OpenStreetMap")
+                                    Text(photoImages.isEmpty
+                                         ? "A quick photo is required, it's how we verify it's real"
+                                         : "Tap Submit below to send your report")
                                         .font(.system(size: 11, weight: .medium))
                                         .foregroundStyle(Color.flockBG.opacity(0.85))
                                         .fixedSize(horizontal: false, vertical: true)
@@ -63,8 +73,7 @@ struct ReportCameraView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
                         .buttonStyle(.plain)
-                        .disabled(appState.userLocation == nil || isSubmitting)
-                        .opacity(appState.userLocation == nil ? 0.5 : 1)
+                        .disabled(isSubmitting)
 
                         // ── Section 1: Location ──────────────────────────
                         ReportSectionCard(
@@ -180,24 +189,23 @@ struct ReportCameraView: View {
                             OwnerTypeGrid(selected: $selectedOwner)
                         }
 
-                        // ── Section 3: Photo ─────────────────────────────
+                        // ── Section 3: Photo (REQUIRED) ──────────────────
                         ReportSectionCard(
                             number: "3",
-                            title: "Add a photo",
+                            title: "Photo proof",
                             icon: "camera.fill",
-                            isComplete: !photoImages.isEmpty,
-                            isOptional: true
+                            isComplete: !photoImages.isEmpty
                         ) {
                             VStack(spacing: 10) {
-                                PhotosPicker(
-                                    selection: $selectedPhotos,
-                                    maxSelectionCount: 3,
-                                    matching: .images
-                                ) {
+                                // Primary: take a photo on the spot
+                                Button {
+                                    HapticManager.impact(.light)
+                                    showCamera = true
+                                } label: {
                                     HStack(spacing: 10) {
-                                        Image(systemName: "photo.badge.plus")
+                                        Image(systemName: "camera.fill")
                                             .font(.system(size: 20))
-                                        Text(photoImages.isEmpty ? "Take or Choose Photo" : "\(photoImages.count) photo\(photoImages.count > 1 ? "s" : "") added")
+                                        Text(photoImages.isEmpty ? "Take Photo" : "Take Another")
                                             .font(.system(size: 15, weight: .semibold))
                                         Spacer()
                                         if !photoImages.isEmpty {
@@ -213,6 +221,23 @@ struct ReportCameraView: View {
                                             : Color.flockSafe.opacity(0.10)
                                     )
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
+                                }
+
+                                // Secondary: choose from library
+                                PhotosPicker(
+                                    selection: $selectedPhotos,
+                                    maxSelectionCount: 3,
+                                    matching: .images
+                                ) {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "photo.on.rectangle")
+                                            .font(.system(size: 14))
+                                        Text("Choose from Library")
+                                            .font(.system(size: 13, weight: .medium))
+                                        Spacer()
+                                    }
+                                    .foregroundStyle(Color.flockTextSub)
+                                    .padding(.horizontal, 4)
                                 }
                                 .onChange(of: selectedPhotos) { _, items in loadPhotos(items) }
 
@@ -241,9 +266,10 @@ struct ReportCameraView: View {
                                     }
                                 }
 
-                                Text("Helps moderators verify the camera location")
+                                Text("Required, the photo is how we confirm the camera is real before it goes live for everyone.")
                                     .font(.system(size: 11))
                                     .foregroundStyle(Color.flockTextSub)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
 
@@ -283,17 +309,19 @@ struct ReportCameraView: View {
                             .frame(maxWidth: .infinity)
                             .padding(16)
                             .background(
-                                pinnedCoord != nil
+                                canSubmit
                                     ? Color.flockPrimary
                                     : Color.flockSurface2
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
-                        .disabled(pinnedCoord == nil || isSubmitting)
-                        .animation(.spring(duration: 0.3), value: pinnedCoord != nil)
+                        .disabled(!canSubmit || isSubmitting)
+                        .animation(.spring(duration: 0.3), value: canSubmit)
 
-                        if pinnedCoord == nil {
-                            Text("Add a location to submit")
+                        if !canSubmit {
+                            Text(pinnedCoord == nil
+                                 ? "Add a location to submit"
+                                 : "Take a photo of the camera to submit")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Color.flockTextSub)
                         }
@@ -311,13 +339,26 @@ struct ReportCameraView: View {
                         if pinnedCoord != nil { locationSnapped = false }
                     }
             }
-            .alert("Report Submitted! 🎉", isPresented: $showSuccess) {
-                Button("Done", role: .cancel) { resetForm() }
-            } message: {
-                Text("Thanks for helping map surveillance cameras. Your report will be reviewed before going live.")
+            .fullScreenCover(isPresented: $showCamera) {
+                CameraCapture { image in
+                    if let image { photoImages.append(image) }
+                }
+                .ignoresSafeArea()
             }
         }
         .preferredColorScheme(.dark)
+        .overlay {
+            if showSuccess {
+                ReportSuccessOverlay(
+                    totalReports: reportsSubmitted,
+                    onReportAnother: { resetForm(); showSuccess = false; autoSnapLocation() },
+                    onDone: { resetForm(); showSuccess = false }
+                )
+                .transition(.opacity)
+                .zIndex(50)
+            }
+        }
+        .animation(.spring(response: 0.35), value: showSuccess)
         .onAppear {
             // Pre-warm the map to user's location
             if let loc = appState.userLocation {
@@ -325,7 +366,18 @@ struct ReportCameraView: View {
             }
             // Ensure location is actively updating
             appState.locationManager.startUpdating()
+            // Pre-fill the location so reporting is genuinely one tap.
+            autoSnapLocation()
         }
+    }
+
+    /// Silently snaps the pin to the user's current location on open (no error UI) so
+    /// both the one-tap and full report are ready to send immediately.
+    private func autoSnapLocation() {
+        guard pinnedCoord == nil, let loc = appState.userLocation else { return }
+        pinnedCoord = loc.coordinate
+        locationSnapped = true
+        mapRegion.center = loc.coordinate
     }
 
     // MARK: - Actions
@@ -354,7 +406,7 @@ struct ReportCameraView: View {
             return
         }
 
-        // Location authorized but not yet received — wait up to 5s
+        // Location authorized but not yet received, wait up to 5s
         isGettingLocation = true
         appState.locationManager.startUpdating()
 
@@ -379,43 +431,34 @@ struct ReportCameraView: View {
         }
     }
 
+    /// Photo is required, it's the proof that makes reports trustworthy enough to
+    /// approve into a future update.
+    private var canSubmit: Bool { pinnedCoord != nil && !photoImages.isEmpty }
+
     private func submit() {
-        guard let coord = pinnedCoord else { return }
+        guard let coord = pinnedCoord, !photoImages.isEmpty else { return }
         isSubmitting = true
         HapticManager.impact(.medium)
 
-        let photoData = photoImages.compactMap { $0.jpegData(compressionQuality: 0.8) }
+        let photos = photoImages
+        let photoData = photos.compactMap { $0.jpegData(compressionQuality: 0.8) }
         persistReport(coord: coord, ownerType: selectedOwner,
-                      notes: notes.isEmpty ? nil : notes, photoData: photoData)
+                      notes: notes.isEmpty ? nil : notes,
+                      photoData: photoData, photos: photos)
+        reportsSubmitted += 1
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             isSubmitting = false
+            HapticManager.notification(.success)
             showSuccess = true
         }
     }
 
-    /// One-tap report at the user's current GPS location — no map pinning, photo, or
-    /// details needed. For when you spot a camera while driving and just need it flagged.
-    private func quickSubmit() {
-        guard let coord = appState.userLocation?.coordinate else {
-            locationError = "Location unavailable — enable GPS to quick-report."
-            return
-        }
-        isSubmitting = true
-        HapticManager.impact(.medium)
-
-        persistReport(coord: coord, ownerType: .unknown, notes: nil, photoData: [])
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            isSubmitting = false
-            showSuccess = true
-        }
-    }
-
-    /// Saves the report locally, pings the owner, and contributes an OSM Note so
-    /// OpenStreetMap mappers can verify and add the camera upstream.
+    /// Saves the report locally (so it appears on the reporter's OWN map right away),
+    /// uploads the proof photo for the reviewer, pings the review feed, and contributes
+    /// an OSM Note so OpenStreetMap mappers can verify and add the camera upstream.
     private func persistReport(coord: CLLocationCoordinate2D, ownerType: OwnerType,
-                               notes: String?, photoData: [Data]) {
+                               notes: String?, photoData: [Data], photos: [UIImage]) {
         let report = CameraReport(
             latitude: coord.latitude,
             longitude: coord.longitude,
@@ -428,13 +471,22 @@ struct ReportCameraView: View {
         modelContext.insert(report)
         try? modelContext.save()
 
-        ReportNotificationService.shared.notifyCameraReport(
-            latitude: coord.latitude,
-            longitude: coord.longitude,
-            ownerType: ownerType.rawValue,
-            notes: notes,
-            photoCount: photoData.count
-        )
+        // Upload the proof photo for a durable review link, THEN ping the review
+        // feed with it. Runs off the main path so the UI stays instant.
+        Task {
+            var photoURL: String? = nil
+            if let first = photos.first {
+                photoURL = await ImageUploadService.shared.upload(first)
+            }
+            ReportNotificationService.shared.notifyCameraReport(
+                latitude: coord.latitude,
+                longitude: coord.longitude,
+                ownerType: ownerType.rawValue,
+                notes: notes,
+                photoCount: photoData.count,
+                photoURL: photoURL
+            )
+        }
 
         // Contribute back to OpenStreetMap as a Note (best-effort, non-blocking).
         Task {
@@ -457,7 +509,8 @@ struct ReportCameraView: View {
     }
 
     private func loadPhotos(_ items: [PhotosPickerItem]) {
-        photoImages = []
+        // Append (don't clear) so photos taken with the camera aren't wiped when the
+        // user also grabs one from their library.
         for item in items {
             item.loadTransferable(type: Data.self) { result in
                 if case .success(let data) = result, let d = data,
@@ -465,6 +518,45 @@ struct ReportCameraView: View {
                     DispatchQueue.main.async { self.photoImages.append(img) }
                 }
             }
+        }
+        selectedPhotos = []
+    }
+}
+
+// MARK: - Camera Capture (UIImagePickerController)
+
+/// A thin wrapper over the system camera so reporters can photograph a camera on
+/// the spot. Returns the captured image (or nil if they cancel).
+struct CameraCapture: UIViewControllerRepresentable {
+    let onCapture: (UIImage?) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = UIImagePickerController.isSourceTypeAvailable(.camera) ? .camera : .photoLibrary
+        picker.cameraCaptureMode = .photo
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: CameraCapture
+        init(_ parent: CameraCapture) { self.parent = parent }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            let image = info[.originalImage] as? UIImage
+            parent.onCapture(image)
+            parent.dismiss()
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            parent.onCapture(nil)
+            parent.dismiss()
         }
     }
 }
@@ -699,6 +791,106 @@ struct MapPinPickerView: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+// MARK: - Report Success Overlay
+
+/// The reward moment after a report lands. Honest about impact (the report is
+/// flagged for OpenStreetMap mappers; it warns drivers who pass) and celebrates
+/// the user's real running contribution total to pull them back for the next one.
+struct ReportSuccessOverlay: View {
+    let totalReports: Int
+    let onReportAnother: () -> Void
+    let onDone: () -> Void
+
+    @State private var pop = false
+
+    private var contributionLine: String {
+        switch totalReports {
+        case 0, 1: return "That's your first camera on the map. 🎉"
+        case 2...4: return "That's \(totalReports) cameras you've put on the map."
+        case 5...9: return "\(totalReports) reported. You're becoming a regular. 🙌"
+        default:    return "\(totalReports) reported. You're a top contributor. 🏆"
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.72).ignoresSafeArea()
+
+            VStack(spacing: 18) {
+                ZStack {
+                    Circle()
+                        .fill(Color.flockSafe.opacity(0.15))
+                        .frame(width: 96, height: 96)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 62, weight: .bold))
+                        .foregroundStyle(Color.flockSafe)
+                        .scaleEffect(pop ? 1 : 0.5)
+                        .opacity(pop ? 1 : 0)
+                }
+
+                VStack(spacing: 8) {
+                    Text("On your map, pending review")
+                        .font(.system(size: 22, weight: .black, design: .rounded))
+                        .foregroundStyle(Color.flockText)
+                        .multilineTextAlignment(.center)
+
+                    Text("It's pinned on your map right now. We review the photo, and once it checks out it goes live for everyone in the next update.")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color.flockTextSub)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                        .padding(.horizontal, 8)
+                }
+
+                Text(contributionLine)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.flockPrimary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color.flockPrimary.opacity(0.12))
+                    .clipShape(Capsule())
+
+                VStack(spacing: 10) {
+                    Button(action: onReportAnother) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "plus.circle.fill")
+                            Text("Report another")
+                        }
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.flockBG)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Color.flockPrimary)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+
+                    Button(action: onDone) {
+                        Text("Done")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.flockTextSub)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                }
+                .padding(.top, 4)
+            }
+            .padding(28)
+            .background(Color.flockSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24)
+                    .strokeBorder(Color.flockPrimary.opacity(0.25), lineWidth: 1)
+            )
+            .padding(.horizontal, 32)
+            .shadow(color: .black.opacity(0.4), radius: 20, y: 8)
+        }
+        .onAppear {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.55).delay(0.05)) { pop = true }
+        }
     }
 }
 

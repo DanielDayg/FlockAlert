@@ -22,7 +22,7 @@ enum PurchaseError: LocalizedError {
 
 // MARK: - SubscriptionManager
 
-/// Central subscription state — singleton, @MainActor.
+/// Central subscription state, singleton, @MainActor.
 /// Keeps `isPro` in real-time sync via the SDK's `customerInfoStream`.
 @MainActor
 final class SubscriptionManager: ObservableObject {
@@ -38,13 +38,13 @@ final class SubscriptionManager: ObservableObject {
     @Published var isLoading: Bool = false
     @Published var purchaseError: PurchaseError?
 
-    /// True once the user has voluntarily donated — drives the Supporter badge only.
+    /// True once the user has voluntarily donated, drives the Supporter badge only.
     /// It never gates any feature.
     @Published var isSupporter: Bool = UserDefaults.standard.bool(forKey: SubscriptionManager.donorKey)
 
     static let donorKey = "supporter_donated"
 
-    // Convenience checks — every feature in Flock Alert is free for everyone, so these
+    // Convenience checks, every feature in Flock Alert is free for everyone, so these
     // stay `true` and all former "Pro"/"Guardian" gates simply pass through.
     var isPro: Bool { true }
     var isGuardian: Bool { true }
@@ -60,7 +60,7 @@ final class SubscriptionManager: ObservableObject {
         Purchases.configure(withAPIKey: AppConfiguration.revenueCatAPIKey)
     }
 
-    // MARK: - Configure (call from RootView.onAppear — starts async work)
+    // MARK: - Configure (call from RootView.onAppear, starts async work)
 
     func configure() {
         guard Purchases.isConfigured else { return }
@@ -100,7 +100,7 @@ final class SubscriptionManager: ObservableObject {
             let info = try await Purchases.shared.customerInfo()
             applyCustomerInfo(info)
         } catch {
-            // Non-fatal — cached value remains valid
+            // Non-fatal, cached value remains valid
         }
     }
 

@@ -42,7 +42,7 @@ struct BannedCity: Identifiable {
 }
 
 // MARK: - City Database
-// Paste your full list here — add entries following the same format below.
+// Paste your full list here, add entries following the same format below.
 
 struct BannedCitiesData {
     static let cities: [BannedCity] = [

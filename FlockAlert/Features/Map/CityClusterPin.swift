@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// Zoomed-out city bubble. Instead of a generic orange camera icon, it now shows
-/// the actual NUMBER of documented cameras in that city — the number is the story.
+/// the actual NUMBER of documented cameras in that city, the number is the story.
 struct CityClusterPin: View {
     let cluster: CityCluster
     @State private var pulse = false
 
-    /// Full count with thousands separators (e.g. "3,843") — the shock is the size.
+    /// Full count with thousands separators (e.g. "3,843"), the shock is the size.
     private var countText: String { cluster.count.formatted() }
 
     var body: some View {

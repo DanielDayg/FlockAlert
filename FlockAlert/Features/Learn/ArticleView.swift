@@ -4,14 +4,14 @@ struct ArticleView: View {
     let article: Article
     @State private var showShare = false
 
-    /// Shareable caption — spreads the article + drives downloads via the site link.
+    /// Shareable caption, spreads the article + drives downloads via the site link.
     private var shareText: String {
         """
         \(article.title)
 
         \(article.intro)
 
-        👁️ See the surveillance cameras watching YOUR area — free:
+        👁️ See the surveillance cameras watching YOUR area, free:
         https://flockalertapp.com
         """
     }
@@ -68,14 +68,14 @@ struct ArticleView: View {
                         }
                     }
 
-                    // Share CTA — turn awareness into spread
+                    // Share CTA, turn awareness into spread
                     Button {
                         showShare = true
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.system(size: 16, weight: .bold))
-                            Text("Share this — wake someone up")
+                            Text("Share this, wake someone up")
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
                         }
                         .foregroundStyle(Color.flockBG)

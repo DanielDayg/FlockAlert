@@ -69,7 +69,7 @@ final class PromoCodeManager {
             UserDefaults.standard.set(redeemed + [code], forKey: Keys.redeemedCodes)
             UserDefaults.standard.set(true, forKey: Keys.guardianGranted)
         case .offerCode:
-            // Apple's sheet enforces one-time use of the actual offer code — no local block
+            // Apple's sheet enforces one-time use of the actual offer code, no local block
             break
         }
 

@@ -2,12 +2,17 @@ import SwiftUI
 import SwiftData
 import CoreLocation
 
-/// "Have I Been Flocked?" — an honest exposure estimator.
+/// "Have I Been Flocked?", an honest exposure estimator.
 ///
 /// Flock's actual plate-scan records are private (there is no public dataset to
-/// query), so we do NOT fabricate a scan history. Instead we estimate how exposed
-/// a user is, using the REAL documented ALPR cameras around their location.
-/// The plate they enter is stored on-device only (@AppStorage) and never sent anywhere.
+/// query), so we do NOT fabricate a scan history and we do NOT claim a specific
+/// plate "has been flocked." Instead we compute a genuine, clearly-labeled
+/// EXPOSURE SCORE for the area you're standing in, using the REAL documented
+/// ALPR cameras around you (see `AreaExposure`).
+///
+/// The plate a user enters is purely a personal identifier for their result /
+/// share card, a plate number cannot change how exposed you are, and it is
+/// stored on-device only (@AppStorage) and never sent anywhere.
 struct HaveIBeenFlockedView: View {
     @EnvironmentObject var appState: AppState
     @Query private var cameras: [Camera]
@@ -18,22 +23,14 @@ struct HaveIBeenFlockedView: View {
     @State private var showShare = false
     @FocusState private var plateFocused: Bool
 
-    private let areaRadiusMiles = 5.0
-    private let commuteRadiusMiles = 1.0
-
     private var activeCameras: [Camera] { cameras.filter { $0.isActive } }
 
-    private func countWithin(_ miles: Double) -> Int? {
+    /// Real exposure for the user's current location, nil when we have no fix.
+    private var exposure: AreaExposure? {
         guard let loc = appState.userLocation else { return nil }
-        let r = miles * 1609.34
-        return activeCameras.filter { loc.distance(from: $0.clLocation) <= r }.count
+        return AreaExposure(center: loc.coordinate, activeCameras: activeCameras)
     }
-    private var areaCount: Int? { countWithin(areaRadiusMiles) }
-    private var commuteCount: Int? { countWithin(commuteRadiusMiles) }
-    /// Rough projection: cameras within ~1 mi of you, passed ~twice a day, 5 days.
-    private var weeklyEstimate: Int? { commuteCount.map { $0 * 10 } }
 
-    private var exposure: Exposure { Exposure(areaCount: areaCount) }
     private var canCheck: Bool { plate.trimmingCharacters(in: .whitespaces).count >= 2 }
 
     var body: some View {
@@ -49,8 +46,8 @@ struct HaveIBeenFlockedView: View {
                     if checked {
                         if appState.userLocation == nil {
                             noLocationCard
-                        } else {
-                            resultSection
+                        } else if let exposure {
+                            resultSection(exposure)
                         }
                     }
 
@@ -89,7 +86,7 @@ struct HaveIBeenFlockedView: View {
                 .font(.system(size: 24, weight: .bold, design: .rounded))
                 .foregroundStyle(Color.flockText)
 
-            Text("Enter your plate to see how exposed you are to the ALPR camera network around you.")
+            Text("Enter your plate and we'll score how exposed your area is to the ALPR camera network around you, using real, documented camera locations.")
                 .font(.system(size: 14))
                 .foregroundStyle(Color.flockTextSub)
                 .multilineTextAlignment(.center)
@@ -156,16 +153,30 @@ struct HaveIBeenFlockedView: View {
     }
 
     @ViewBuilder
-    private var resultSection: some View {
-        // ── Verdict ────────────────────────────────────────────────
+    private func resultSection(_ exposure: AreaExposure) -> some View {
+        let level = exposure.level
+
+        // ── Exposure score ─────────────────────────────────────────
         GlassCard(cornerRadius: 18) {
-            VStack(spacing: 10) {
-                Text(exposure == .clear ? "NOT FLOCKED — YET" : "YOU'VE BEEN FLOCKED")
+            VStack(spacing: 12) {
+                Text(level.headline)
                     .font(.system(size: 22, weight: .black, design: .rounded))
-                    .foregroundStyle(exposure.color)
+                    .foregroundStyle(level.color)
                     .multilineTextAlignment(.center)
 
-                Text(verdictSubtitle)
+                // Big score
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text("\(exposure.score)")
+                        .font(.system(size: 54, weight: .black, design: .rounded))
+                        .foregroundStyle(level.color)
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                    Text("/ 100")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.flockTextSub)
+                }
+
+                Text(verdictSubtitle(exposure))
                     .font(.system(size: 14))
                     .foregroundStyle(Color.flockTextSub)
                     .multilineTextAlignment(.center)
@@ -176,7 +187,7 @@ struct HaveIBeenFlockedView: View {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.white.opacity(0.08)).frame(height: 10)
-                            Capsule().fill(exposure.color)
+                            Capsule().fill(level.color)
                                 .frame(width: geo.size.width * exposure.fraction, height: 10)
                         }
                     }
@@ -187,9 +198,9 @@ struct HaveIBeenFlockedView: View {
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .foregroundStyle(Color.flockTextSub)
                         Spacer()
-                        Text(exposure.label.uppercased())
+                        Text(level.label.uppercased())
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(exposure.color)
+                            .foregroundStyle(level.color)
                     }
                 }
                 .padding(.top, 4)
@@ -199,12 +210,12 @@ struct HaveIBeenFlockedView: View {
 
         // ── Real stats ─────────────────────────────────────────────
         HStack(spacing: 10) {
-            statPill("\(areaCount ?? 0)", "within 5 miles", "dot.radiowaves.left.and.right", .flockPrimary)
-            statPill("\(commuteCount ?? 0)", "within 1 mile", "location.fill", .flockCaution)
-            statPill("~\(weeklyEstimate ?? 0)", "reads / week*", "camera.fill", .flockAlert)
+            statPill("\(exposure.areaCount)", "within 5 miles", "dot.radiowaves.left.and.right", .flockPrimary)
+            statPill("\(exposure.commuteCount)", "within 1 mile", "location.fill", .flockCaution)
+            statPill(exposure.nearestLabel, "nearest camera", "camera.fill", .flockAlert)
         }
 
-        Text("*Rough projection — assumes you pass the cameras within a mile of you about twice a day. Your real number depends on your routes.")
+        Text("~\(exposure.weeklyEstimate) reads/week is a rough model, it assumes you pass about half the cameras within a mile of you on a typical weekday round-trip. Your real number depends on your routes.")
             .font(.system(size: 11))
             .foregroundStyle(Color.flockTextSub.opacity(0.7))
             .multilineTextAlignment(.center)
@@ -212,7 +223,7 @@ struct HaveIBeenFlockedView: View {
 
         // ── Share ──────────────────────────────────────────────────
         Button {
-            share()
+            share(exposure)
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "square.and.arrow.up")
@@ -241,7 +252,7 @@ struct HaveIBeenFlockedView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.flockText)
                     .multilineTextAlignment(.center)
-                Text("We use the documented cameras near you to estimate your exposure. Your location stays on your device.")
+                Text("We use the documented cameras near you to score your exposure. Your location stays on your device.")
                     .font(.system(size: 12))
                     .foregroundStyle(Color.flockTextSub)
                     .multilineTextAlignment(.center)
@@ -255,7 +266,7 @@ struct HaveIBeenFlockedView: View {
             Image(systemName: "info.circle.fill")
                 .font(.system(size: 12))
                 .foregroundStyle(Color.flockTextSub)
-            Text("Flock's actual scan records are private and not publicly available. This is an exposure estimate based on documented ALPR camera locations — not your real scan history.")
+            Text("Flock's real scan records are private, so no app can look up a specific plate. This is an honest exposure score for your area, built from documented ALPR camera locations, not a record of your actual scans.")
                 .font(.system(size: 11))
                 .foregroundStyle(Color.flockTextSub.opacity(0.8))
                 .fixedSize(horizontal: false, vertical: true)
@@ -290,72 +301,23 @@ struct HaveIBeenFlockedView: View {
         }
     }
 
-    private var verdictSubtitle: String {
-        guard let n = areaCount else { return "" }
+    private func verdictSubtitle(_ exposure: AreaExposure) -> String {
+        let n = exposure.areaCount
         if n == 0 {
-            return "No documented ALPR cameras within 5 miles of you yet. That can change fast — new cameras go up constantly."
+            return "No documented ALPR cameras within 5 miles of you yet. That can change fast, new cameras go up constantly."
         }
-        return "\(n) documented ALPR camera\(n == 1 ? "" : "s") within 5 miles of you. If you drive here, your plate is almost certainly being logged."
+        let nearestBit = (exposure.nearestMiles ?? 1) < 0.5 ? " The closest is basically on top of you." : ""
+        return "\(n) documented ALPR camera\(n == 1 ? "" : "s") within 5 miles of you.\(nearestBit) If you drive here, your plate is almost certainly being logged."
     }
 
     private var shareCaption: String {
-        let n = areaCount ?? 0
-        return "I've been flocked. 👁️ \(n) ALPR cameras are tracking my plate within 5 miles of home. Check your own exposure → Flock Alert (free on the App Store)."
+        let n = exposure?.areaCount ?? 0
+        let s = exposure?.score ?? 0
+        return "My area scored \(s)/100 on the surveillance meter. 👁️ \(n) ALPR cameras within 5 miles of me. Check your own exposure → Flock Alert (free on the App Store)."
     }
 
-    private func share() {
-        guard let count = areaCount else { return }
-        shareImage = renderSurveillanceCard(count: count, radiusMiles: Int(areaRadiusMiles))
+    private func share(_ exposure: AreaExposure) {
+        shareImage = renderSurveillanceCard(count: exposure.areaCount, radiusMiles: Int(AreaExposure.areaRadiusMiles))
         showShare = true
-    }
-}
-
-// MARK: - Exposure level
-
-private enum Exposure {
-    case unknown, clear, low, moderate, heavy, extreme
-
-    init(areaCount: Int?) {
-        switch areaCount {
-        case .none:            self = .unknown
-        case .some(0):         self = .clear
-        case .some(1...5):     self = .low
-        case .some(6...20):    self = .moderate
-        case .some(21...60):   self = .heavy
-        default:               self = .extreme
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .unknown:  return "Unknown"
-        case .clear:    return "Clear"
-        case .low:      return "Low"
-        case .moderate: return "Moderate"
-        case .heavy:    return "Heavy"
-        case .extreme:  return "Extreme"
-        }
-    }
-
-    var fraction: Double {
-        switch self {
-        case .unknown:  return 0.0
-        case .clear:    return 0.08
-        case .low:      return 0.30
-        case .moderate: return 0.55
-        case .heavy:    return 0.80
-        case .extreme:  return 1.0
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .unknown:  return .flockTextSub
-        case .clear:    return .flockSafe
-        case .low:      return .flockSafe
-        case .moderate: return .flockCaution
-        case .heavy:    return .flockAlert
-        case .extreme:  return .flockAlert
-        }
     }
 }

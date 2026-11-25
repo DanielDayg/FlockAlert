@@ -19,7 +19,7 @@ final class SyncManager: ObservableObject {
         countCameras(context: context)
     }
 
-    // MARK: - Seed Data (bundled JSON — loads once on first launch)
+    // MARK: - Seed Data (bundled JSON, loads once on first launch)
 
     private func loadSeedData(context: ModelContext) {
         let key = "seedDataLoadedV2"
@@ -90,7 +90,7 @@ final class SyncManager: ObservableObject {
         )
         if let count = try? context.fetchCount(desc), count > 0 { return true }
 
-        // Proximity check — consider within 15m a duplicate
+        // Proximity check, consider within 15m a duplicate
         let latDelta = 0.000135   // ~15m in latitude degrees
         let lngDelta = latDelta
         let desc2 = FetchDescriptor<Camera>(

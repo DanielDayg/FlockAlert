@@ -24,9 +24,9 @@ final class MapViewModel: ObservableObject {
     // ~40 km = 0.36° lat; above this, collapse to city cluster bubbles
     private let clusterModeThreshold: Double = 0.36
     private let maxVisiblePins = 100
-    private let capPinsSpanThreshold: Double = 0.08   // ~9 km — start capping to nearest 100
+    private let capPinsSpanThreshold: Double = 0.08   // ~9 km, start capping to nearest 100
 
-    // Spatial grid — O(1) proximity lookups instead of scanning all cameras
+    // Spatial grid, O(1) proximity lookups instead of scanning all cameras
     private var spatialGrid: SpatialGrid = SpatialGrid()
     private var allCameras: [Camera] = []
 
@@ -36,6 +36,9 @@ final class MapViewModel: ObservableObject {
     private var hasCenteredOnUser = false
     private var lastSyncCoord: CLLocationCoordinate2D?
     private var lastRegionSpan: Double = 0
+    /// The region currently on screen. Used to keep pins region-limited when a
+    /// background sync completes, so panning/zooming never makes pins "disappear."
+    private var lastRegion: MKCoordinateRegion?
     private var cancellables = Set<AnyCancellable>()
     private var prefetchedClusterIDs: Set<String> = []
 
@@ -81,11 +84,14 @@ final class MapViewModel: ObservableObject {
             self.allCameras = cameras
             self.spatialGrid = grid
             self.totalCameraCount = cameras.count
-            self.applyFilters()
+            // Recompute pins for the region that's actually on screen, so a finished
+            // sync refreshes the CURRENT view in place instead of blanking the pins.
+            self.refreshVisibleForCurrentRegion()
         }
     }
 
     func refreshForRegion(_ region: MKCoordinateRegion) {
+        lastRegion = region
         let c = region.center
         let latSpan = region.span.latitudeDelta
         let lngSpan = region.span.longitudeDelta
@@ -96,7 +102,7 @@ final class MapViewModel: ObservableObject {
             wasInClusterMode = true
             visibleCameras = []
             cityClusters = buildClusters(near: c, latDelta: latSpan * 0.65, lngDelta: lngSpan * 0.65)
-            visibleCount = 0  // count unknown — don't show inaccurate numbers
+            visibleCount = 0  // count unknown, don't show inaccurate numbers
             regionSubject.send(region)
             prefetchClustersBackground(cityClusters)
             return
@@ -226,27 +232,62 @@ final class MapViewModel: ObservableObject {
     // MARK: - Filters
 
     func applyFilters() {
-        let filtered = applyActiveFilters(to: allCameras)
-        if isClusterMode {
-            // Rebuild clusters with new filters
-            var groups: [String: [Camera]] = [:]
-            for cam in filtered {
-                let key = [cam.city, cam.state].compactMap { $0 }.joined(separator: ", ")
-                let label = key.isEmpty ? "Unknown" : key
-                groups[label, default: []].append(cam)
-            }
-            cityClusters = groups.compactMap { label, cams -> CityCluster? in
-                guard !cams.isEmpty else { return nil }
-                let avgLat = cams.map(\.latitude).reduce(0, +) / Double(cams.count)
-                let avgLng = cams.map(\.longitude).reduce(0, +) / Double(cams.count)
-                let parts = label.components(separatedBy: ", ")
-                return CityCluster(id: label, city: parts.first ?? label, state: parts.count > 1 ? parts.last! : "",
-                                   coordinate: CLLocationCoordinate2D(latitude: avgLat, longitude: avgLng), count: cams.count)
-            }.sorted { $0.count > $1.count }
-        } else {
-            visibleCameras = filtered.count > maxVisiblePins ? Array(filtered.prefix(maxVisiblePins)) : filtered
+        refreshVisibleForCurrentRegion()
+    }
+
+    /// The region-limited, filtered, distance-capped set of pins for a region.
+    /// Always scoped to what's on screen — never a global prefix — so pins can't
+    /// jump to unrelated cameras or vanish after a sync.
+    private func computeVisiblePins(for region: MKCoordinateRegion) -> [Camera] {
+        let c = region.center
+        let latSpan = region.span.latitudeDelta
+        let lngSpan = region.span.longitudeDelta
+        let nearby = spatialGrid.cameras(near: c, latDelta: latSpan * 0.65, lngDelta: lngSpan * 0.65)
+        let filtered = applyActiveFilters(to: nearby)
+        if latSpan > capPinsSpanThreshold && filtered.count > maxVisiblePins {
+            let centerLoc = CLLocation(latitude: c.latitude, longitude: c.longitude)
+            return Array(
+                filtered
+                    .sorted { centerLoc.distance(from: $0.clLocation) < centerLoc.distance(from: $1.clLocation) }
+                    .prefix(maxVisiblePins)
+            )
         }
-        visibleCount = filtered.count
+        return filtered
+    }
+
+    /// Refresh what's on screen for the region we're actually looking at. Called
+    /// after a background sync or a filter change so the CURRENT view updates in
+    /// place. This is the fix for pins flickering/disappearing on pan and zoom.
+    private func refreshVisibleForCurrentRegion() {
+        guard let region = lastRegion else {
+            // No map region yet (cold launch). Prefer pins near the user; otherwise
+            // show a small sample so the map is never blank.
+            if let loc = appState?.userLocation {
+                let r = MKCoordinateRegion(center: loc.coordinate, latitudinalMeters: 3000, longitudinalMeters: 3000)
+                visibleCameras = computeVisiblePins(for: r)
+            } else {
+                let filtered = applyActiveFilters(to: allCameras)
+                visibleCameras = filtered.count > maxVisiblePins ? Array(filtered.prefix(maxVisiblePins)) : filtered
+            }
+            visibleCount = visibleCameras.count
+            return
+        }
+
+        if isClusterMode {
+            cityClusters = buildClusters(
+                near: region.center,
+                latDelta: region.span.latitudeDelta * 0.65,
+                lngDelta: region.span.longitudeDelta * 0.65
+            )
+        } else {
+            visibleCameras = computeVisiblePins(for: region)
+            let nearby = spatialGrid.cameras(
+                near: region.center,
+                latDelta: region.span.latitudeDelta * 0.65,
+                lngDelta: region.span.longitudeDelta * 0.65
+            )
+            visibleCount = applyActiveFilters(to: nearby).count
+        }
     }
 
     private func applyActiveFilters(to cameras: [Camera]) -> [Camera] {
@@ -306,7 +347,7 @@ final class MapViewModel: ObservableObject {
     private func bindLocationUpdates(appState: AppState) {
         appState.$userLocation
             .compactMap { $0 }
-            // Throttle more aggressively — proximity check only every 5 seconds
+            // Throttle more aggressively, proximity check only every 5 seconds
             .throttle(for: .seconds(5), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] loc in
                 self?.centerOnUserIfNeeded(loc)
@@ -319,7 +360,7 @@ final class MapViewModel: ObservableObject {
     }
 
     private func updateProximityBackground(location: CLLocation) async {
-        // Use spatial grid to get only nearby cameras — fast
+        // Use spatial grid to get only nearby cameras, fast
         let radius = appState?.alertRadiusMetres ?? 152
         let nearby = spatialGrid.cameras(
             near: location.coordinate,
@@ -341,7 +382,7 @@ final class MapViewModel: ObservableObject {
         let fenceList = nearby
             .sorted { location.distance(from: $0.clLocation) < location.distance(from: $1.clLocation) }
 
-        // Real "cameras near you" count for the home-screen widget — active
+        // Real "cameras near you" count for the home-screen widget, active
         // cameras within 5 miles. Uses a wider grid slice than the alert radius.
         let widgetRadiusM = 8047.0  // 5 miles
         let wideSlice = spatialGrid.cameras(
@@ -349,9 +390,14 @@ final class MapViewModel: ObservableObject {
             latDelta: 0.16,   // ~18 km box, safely covers a 5-mile radius
             lngDelta: 0.18
         )
-        let nearbyCount = wideSlice.filter {
+        let within5Miles = wideSlice.filter {
             $0.isActive && location.distance(from: $0.clLocation) <= widgetRadiusM
-        }.count
+        }
+        let nearbyCount = within5Miles.count
+        let within5IDs = Set(within5Miles.map { $0.id })
+
+        // Re-engagement: alert when new cameras get mapped within 5 miles (rate-limited).
+        NewCameraWatcher.shared.evaluate(nearbyCameraIDs: within5IDs)
 
         await MainActor.run { [weak self] in
             guard let self, let appState = self.appState else { return }

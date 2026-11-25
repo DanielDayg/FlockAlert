@@ -2,13 +2,13 @@ import CoreLocation
 import Foundation
 
 // Two-zone geofencing per camera:
-//   Approach zone  —  3× alertRadius  →  "camera ahead" alert
-//   Inner zone     —  1× alertRadius  →  "in camera view" alert
+//   Approach zone ,  3× alertRadius  →  "camera ahead" alert
+//   Inner zone    ,  1× alertRadius  →  "in camera view" alert
 //
 // iOS limits total monitored regions to 20.
 // We track up to 10 cameras × 2 zones = 20 fences.
 //
-// IMPORTANT: Uses diff-based refresh — never drops all fences at once,
+// IMPORTANT: Uses diff-based refresh, never drops all fences at once,
 // which prevents missed entry events during the gap.
 
 final class GeofenceManager: NSObject {
@@ -16,7 +16,7 @@ final class GeofenceManager: NSObject {
     var onApproached: ((Camera) -> Void)?
     var onEntered:    ((Camera) -> Void)?
     var onExited:     ((Camera) -> Void)?
-    /// Called when a geofence fires in background — use to refresh fences for new location
+    /// Called when a geofence fires in background, use to refresh fences for new location
     var onNeedsRefresh: (() -> Void)?
 
     private let locationManager = CLLocationManager()
@@ -119,6 +119,6 @@ extension GeofenceManager: CLLocationManagerDelegate {
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        // Re-request state if needed — the primary CLLocationManager handles actual auth prompts
+        // Re-request state if needed, the primary CLLocationManager handles actual auth prompts
     }
 }

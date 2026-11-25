@@ -10,7 +10,7 @@ final class AppState: ObservableObject {
     @Published var userHeading: CLLocationDirection = 0
     @Published var nearestCamera: Camera?
     @Published var distanceToNearest: Double?       // metres
-    @Published var visibilityStatus: String = "—"
+    @Published var visibilityStatus: String = ", "
     @Published var activeAlertCameraIDs: Set<UUID> = []
 
     // UI state
@@ -49,7 +49,7 @@ final class AppState: ObservableObject {
             self.refreshGeofencesFromLocation(loc)
         }
 
-        // Stage 1 — Approaching (~3× radius out)
+        // Stage 1, Approaching (~3× radius out)
         geofenceManager.onApproached = { [weak self] camera in
             guard let self else { return }
             let dist = self.distanceToNearest ?? self.alertRadiusMetres * 3
@@ -73,7 +73,7 @@ final class AppState: ObservableObject {
             self.onAlertFired?(event)
         }
 
-        // Stage 2 — Entered inner radius
+        // Stage 2, Entered inner radius
         geofenceManager.onEntered = { [weak self] camera in
             guard let self else { return }
             self.activeAlertCameraIDs.insert(camera.id)
@@ -114,7 +114,7 @@ final class AppState: ObservableObject {
 
     // Called by MapViewModel AND directly from geofence callbacks
     func refreshGeofencesFromLocation(_ location: CLLocation) {
-        // This is a lightweight callback — MapViewModel does the heavy spatial work
+        // This is a lightweight callback, MapViewModel does the heavy spatial work
         // but we ensure geofences never go stale by also triggering on fence entry
         locationRefreshTrigger.send(location)
     }
@@ -147,7 +147,7 @@ final class AppState: ObservableObject {
         if let cam = camera, let dist = distance {
             visibilityStatus = visibilityLabel(camera: cam, distance: dist)
         } else {
-            visibilityStatus = "—"
+            visibilityStatus = ", "
         }
     }
 
@@ -180,7 +180,7 @@ final class AppState: ObservableObject {
     // MARK: - Legacy helpers (kept for compatibility)
 
     func cameraEntered(_ camera: Camera) {
-        // Now handled by geofence callbacks — this is a fallback
+        // Now handled by geofence callbacks, this is a fallback
         activeAlertCameraIDs.insert(camera.id)
         unreadAlertCount += 1
     }

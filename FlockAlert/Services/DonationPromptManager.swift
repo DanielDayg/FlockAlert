@@ -30,7 +30,7 @@ final class DonationPromptManager: ObservableObject {
     private var qualifiesThisLaunch = false
     private var shownThisSession = false
 
-    /// Call whenever the app becomes active (foreground). Safe to call repeatedly —
+    /// Call whenever the app becomes active (foreground). Safe to call repeatedly , 
     /// the launch is counted only once, and the 2-minute timer measures foreground time.
     func appBecameActive() {
         guard !shownThisSession else { return }
@@ -58,7 +58,7 @@ final class DonationPromptManager: ObservableObject {
         }
     }
 
-    /// Call when the app leaves the foreground — cancels a pending prompt so it
+    /// Call when the app leaves the foreground, cancels a pending prompt so it
     /// doesn't pop the instant the user returns.
     func appResignedActive() {
         pending?.cancel()

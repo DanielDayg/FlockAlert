@@ -5,6 +5,15 @@ struct ContentView: View {
 
     @State private var dismissedCameraID: UUID? = nil
 
+    // The Movement celebration: shown once per app version, as a sign-in / update moment.
+    @AppStorage("movementCelebrationVersion") private var celebrationVersion = ""
+    @State private var showCelebration = false
+    @State private var showMovement = false
+
+    private var currentVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"
+    }
+
     private var shouldShowBanner: Bool {
         guard let camera = appState.nearestCamera else { return false }
         return camera.id != dismissedCameraID
@@ -65,6 +74,25 @@ struct ContentView: View {
         }
         .onChange(of: appState.nearestCamera?.id) { _, newID in
             if newID != dismissedCameraID { dismissedCameraID = nil }
+        }
+        .onAppear {
+            // Show the Movement celebration once per app version (new installs and updates).
+            if celebrationVersion != currentVersion {
+                celebrationVersion = currentVersion
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    showCelebration = true
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $showCelebration) {
+            MovementCelebrationView(onSeeList: {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    showMovement = true
+                }
+            })
+        }
+        .sheet(isPresented: $showMovement) {
+            NavigationStack { MovementView() }
         }
     }
 }

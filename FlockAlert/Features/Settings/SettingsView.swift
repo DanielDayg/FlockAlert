@@ -29,7 +29,7 @@ struct SettingsView: View {
     private let shareRadiusMiles = 2
 
     /// Count of active cameras within `shareRadiusMiles` of the user. Returns nil when
-    /// location is unavailable — we must never share a "within 2 miles" figure computed
+    /// location is unavailable, we must never share a "within 2 miles" figure computed
     /// from anything other than the user's actual location.
     private func camerasNearMe() -> Int? {
         guard let loc = appState.userLocation else { return nil }
@@ -50,13 +50,13 @@ struct SettingsView: View {
                 Color.flockBG.ignoresSafeArea()
 
                 List {
-                    // ── Support banner — every feature is free ───────
+                    // ── Support banner, every feature is free ───────
                     Section {
                         if subscriptionManager.isSupporter {
                             HStack(spacing: 10) {
                                 Image(systemName: "heart.fill")
                                     .foregroundStyle(Color.flockPrimary)
-                                Text("Supporter — thank you 💙")
+                                Text("Supporter, thank you 💙")
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(Color.flockPrimary)
                                 Spacer()
@@ -87,7 +87,7 @@ struct SettingsView: View {
                                         Text("Support Flock Alert")
                                             .font(.system(size: 14, weight: .bold))
                                             .foregroundStyle(Color.flockPrimary)
-                                        Text("The app is 100% free — chip in if you can")
+                                        Text("The app is 100% free, chip in if you can")
                                             .font(.system(size: 11))
                                             .foregroundStyle(Color.flockTextSub)
                                     }
@@ -223,7 +223,7 @@ struct SettingsView: View {
                                         sub: "Terms of use", color: .flockPrimary)
                         }
                         Link(destination: URL(string: "https://www.eff.org")!) {
-                            SettingsRow(icon: "safari", label: "EFF — Digital Rights",
+                            SettingsRow(icon: "safari", label: "EFF, Digital Rights",
                                         sub: "Our civil liberties partner", color: .skyBlue)
                         }
                     } header: {
@@ -479,7 +479,7 @@ struct AboutView: View {
                                     .foregroundStyle(Color.flockText)
                                 Spacer()
                             }
-                            Text("Flock Alert is a brand-new app and we're constantly shipping improvements. You may encounter occasional bugs — we appreciate your patience as we make this the best it can be.")
+                            Text("Flock Alert is a brand-new app and we're constantly shipping improvements. You may encounter occasional bugs, we appreciate your patience as we make this the best it can be.")
                                 .font(.system(size: 13))
                                 .foregroundStyle(Color.flockTextSub)
                                 .lineSpacing(4)

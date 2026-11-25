@@ -64,7 +64,7 @@ struct OnboardingView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .shadow(color: Color.flockPrimary.opacity(0.3), radius: 15, y: 5)
                     }
-                    // Skip button removed — Apple guideline 5.1.1(iv) requires the user
+                    // Skip button removed, Apple guideline 5.1.1(iv) requires the user
                     // to always proceed to the location permission request.
                 }
                 .padding(.horizontal, 24)
@@ -134,7 +134,7 @@ struct WelcomePage: View {
                     .foregroundStyle(Color.flockText)
                     .multilineTextAlignment(.center)
 
-                Text("Know where automated surveillance cameras are in your community — before you drive past them.")
+                Text("Know where automated surveillance cameras are in your community, before you drive past them.")
                     .font(.system(size: 15))
                     .foregroundStyle(Color.flockTextSub)
                     .multilineTextAlignment(.center)
@@ -209,7 +209,7 @@ struct LocationPage: View {
                     .font(.system(size: 28, weight: .black, design: .rounded))
                     .foregroundStyle(Color.flockText)
 
-                Text("Flock Alert needs \"Always\" location access to alert you as you approach cameras — even when the app is in the background.")
+                Text("Flock Alert needs \"Always\" location access to alert you as you approach cameras, even when the app is in the background.")
                     .font(.system(size: 15))
                     .foregroundStyle(Color.flockTextSub)
                     .multilineTextAlignment(.center)
@@ -223,7 +223,7 @@ struct LocationPage: View {
             }
 
             if !locMgr.isAuthorized {
-                // Button label is "Continue" per Apple guideline 5.1.1(iv) —
+                // Button label is "Continue" per Apple guideline 5.1.1(iv) , 
                 // "Enable" is not permitted on pre-permission prompts.
                 Button("Continue") {
                     locMgr.requestAlwaysAuthorization()

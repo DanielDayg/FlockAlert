@@ -53,12 +53,12 @@ struct FlockAlertApp: App {
 
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([Camera.self, AlertEvent.self, CameraReport.self, UserProfile.self, CameraVerification.self])
-        // First attempt — normal persistent store
+        // First attempt, normal persistent store
         if let container = try? ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)]) {
             return container
         }
         // Schema migration failed (e.g. user upgrading from v1.0). Wipe the local store and
-        // start fresh — camera data reloads from SeedCameras.json on next launch.
+        // start fresh, camera data reloads from SeedCameras.json on next launch.
         let fm = FileManager.default
         if let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
            let files = try? fm.contentsOfDirectory(at: support, includingPropertiesForKeys: nil) {
@@ -118,7 +118,7 @@ struct RootView: View {
             }
         }
         // Auto-surface the donation screen after a couple of minutes, every
-        // other session — so users don't have to dig through Settings to find it.
+        // other session, so users don't have to dig through Settings to find it.
         .sheet(isPresented: $donationPrompt.shouldShow) {
             DonationView()
                 .environmentObject(SubscriptionManager.shared)
@@ -215,7 +215,7 @@ struct UpdateBanner: View {
                     Text("Update Available")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .foregroundStyle(Color.flockText)
-                    Text("A new version of Flock Alert is here — it's now free.")
+                    Text("A new version of Flock Alert is here, it's now free.")
                         .font(.system(size: 12))
                         .foregroundStyle(Color.flockTextSub)
                         .fixedSize(horizontal: false, vertical: true)

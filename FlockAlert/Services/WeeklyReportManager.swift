@@ -81,9 +81,9 @@ final class WeeklyReportManager {
 
         if count == 0 {
             content.title = "⚡ WEEKLY SURVEILLANCE REPORT"
-            content.body  = "No cameras logged this week. Stay sharp — the grid never sleeps."
+            content.body  = "No cameras logged this week. Stay sharp, the grid never sleeps."
         } else if count < 5 {
-            content.title = "🔴 SURVEILLANCE FOOTPRINT — WEEK \(currentWeekNumber())"
+            content.title = "🔴 SURVEILLANCE FOOTPRINT, WEEK \(currentWeekNumber())"
             content.body  = "You passed \(count) Flock cameras in \(cities) \(cities == 1 ? "city" : "cities"). They logged your plate. Every. Single. Time."
         } else if count < 15 {
             content.title = "🚨 \(count) EYES TRACKED YOU THIS WEEK"
