@@ -20,7 +20,9 @@ schemes:
 packages:
   RevenueCat:
     url: https://github.com/RevenueCat/purchases-ios-spm
-    from: "5.0.0"
+    # Raised from 5.0.0: 5.75.0 fails to compile under Xcode 27.2's Swift compiler
+    # ("invalid redeclaration of synthesized memberwise init"). 5.103.x fixes it.
+    from: "5.103.2"
 
 options:
   bundleIdPrefix: com.flockalert

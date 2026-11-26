@@ -432,6 +432,16 @@ final class MapViewModel: ObservableObject {
         }
     }
 
+    /// User-triggered retry after a failed sync (all Overpass mirrors were busy).
+    /// Re-runs the fetch for whatever region is on screen, falling back to the
+    /// user's location if the map hasn't reported a region yet.
+    func retrySync() {
+        let center = lastRegion?.center ?? appState?.userLocation?.coordinate
+        guard let center else { return }
+        let radius = lastRegion.map { min(50, max(5, $0.span.latitudeDelta * 111)) } ?? 10
+        Task { await syncAndReload(center: center, radiusKm: radius) }
+    }
+
     private func offset(from coord: CLLocationCoordinate2D, bearing: Double, metres: Double) -> CLLocationCoordinate2D {
         let R = 6371000.0
         let b = bearing.toRadians

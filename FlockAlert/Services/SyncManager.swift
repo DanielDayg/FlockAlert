@@ -22,31 +22,51 @@ final class SyncManager: ObservableObject {
     // MARK: - Seed Data (bundled JSON, loads once on first launch)
 
     private func loadSeedData(context: ModelContext) {
-        let key = "seedDataLoadedV2"
+        // Bumped to V3 when the seed grew from 57 to ~7,700 nationwide cameras.
+        let key = "seedDataLoadedV3"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
+
+        // Only seed a near-empty store. A returning user who has already synced
+        // real data must not get thousands of duplicate pins layered on top, so
+        // we gate on the existing active count rather than blindly inserting.
+        let existing = (try? context.fetchCount(
+            FetchDescriptor<Camera>(predicate: #Predicate { $0.isActive })
+        )) ?? 0
+        guard existing < 100 else {
+            UserDefaults.standard.set(true, forKey: key)
+            return
+        }
 
         guard let url = Bundle.main.url(forResource: "SeedCameras", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let seeds = try? JSONDecoder().decode([SeedCamera].self, from: data)
         else { return }
 
+        // Insert in autorelease-batched chunks with periodic saves. Keeps peak
+        // memory flat and lets SwiftData flush as it goes, so a ~7.7k first-launch
+        // seed doesn't spike memory or stall on one giant save.
+        var count = 0
         for seed in seeds {
-            let cam = Camera(
-                latitude: seed.lat,
-                longitude: seed.lng,
-                facingDirection: seed.facing,
-                ownerType: OwnerType(rawValue: seed.ownerType) ?? .unknown,
-                ownerName: seed.ownerName,
-                verificationCount: seed.verifications,
-                confidenceScore: seed.confidence,
-                dataRetentionDays: seed.retentionDays,
-                sourceType: SourceType(rawValue: seed.source) ?? .publicRecords,
-                sourceURL: seed.sourceURL,
-                streetAddress: seed.address,
-                city: seed.city,
-                state: seed.state
-            )
-            context.insert(cam)
+            autoreleasepool {
+                let cam = Camera(
+                    latitude: seed.lat,
+                    longitude: seed.lng,
+                    facingDirection: seed.facing,
+                    ownerType: OwnerType(rawValue: seed.ownerType) ?? .unknown,
+                    ownerName: seed.ownerName,
+                    verificationCount: seed.verifications,
+                    confidenceScore: seed.confidence,
+                    dataRetentionDays: seed.retentionDays,
+                    sourceType: SourceType(rawValue: seed.source) ?? .publicRecords,
+                    sourceURL: seed.sourceURL,
+                    streetAddress: seed.address,
+                    city: seed.city,
+                    state: seed.state
+                )
+                context.insert(cam)
+            }
+            count += 1
+            if count % 1000 == 0 { try? context.save() }
         }
 
         try? context.save()

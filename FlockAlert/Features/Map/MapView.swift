@@ -107,6 +107,38 @@ struct MapView: View {
                 .transition(.opacity)
             }
 
+            // ── Live-data failure banner ───────────────────────────────
+            // Shows only when every Overpass mirror was busy. Cameras already
+            // synced stay on the map; this just tells the user the live refresh
+            // didn't go through and lets them try again instead of guessing.
+            if case .failed = viewModel.syncState, selectedCamera == nil {
+                VStack {
+                    Spacer()
+                    Button {
+                        viewModel.retrySync()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "exclamationmark.arrow.circlepath")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text("Live data is busy. Showing saved cameras. Tap to retry.")
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.15), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 100)
+                }
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .zIndex(4)
+            }
+
             // ── Detail Sheet ──────────────────────────────────────────
             if let camera = selectedCamera {
                 VStack {
@@ -123,6 +155,7 @@ struct MapView: View {
                 .ignoresSafeArea(edges: .bottom)
             }
         }
+        .animation(.easeInOut(duration: 0.3), value: viewModel.syncState)
         .sheet(isPresented: $showFilters) {
             FilterView(filters: $viewModel.activeFilters) { viewModel.applyFilters() }
         }
