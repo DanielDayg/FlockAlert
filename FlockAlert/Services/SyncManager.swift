@@ -9,68 +9,111 @@ import CoreLocation
 final class SyncManager: ObservableObject {
     @Published var state: SyncState = .idle
     @Published var totalCameraCount: Int = 0
+    /// Flips to true once the bundled seed has finished importing (or was already
+    /// present). The map waits on this so it can reload pins the moment the full
+    /// nationwide dataset lands, instead of showing an empty map on first launch.
+    @Published var seedReady: Bool = false
 
     private let overpass = OverpassAPIClient.shared
     private var modelContext: ModelContext?
 
     func configure(with context: ModelContext) {
         self.modelContext = context
-        loadSeedData(context: context)
         countCameras(context: context)
     }
 
-    // MARK: - Seed Data (bundled JSON, loads once on first launch)
+    // MARK: - Seed Data (bundled JSON)
 
-    private func loadSeedData(context: ModelContext) {
-        // Bumped to V3 when the seed grew from 57 to ~7,700 nationwide cameras.
-        let key = "seedDataLoadedV3"
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
-
-        // Only seed a near-empty store. A returning user who has already synced
-        // real data must not get thousands of duplicate pins layered on top, so
-        // we gate on the existing active count rather than blindly inserting.
-        let existing = (try? context.fetchCount(
-            FetchDescriptor<Camera>(predicate: #Predicate { $0.isActive })
-        )) ?? 0
-        guard existing < 100 else {
-            UserDefaults.standard.set(true, forKey: key)
+    /// Imports the bundled nationwide camera seed on a BACKGROUND context so the
+    /// main thread (and the UI) never blocks. The seed is ~148k cameras, so doing
+    /// this synchronously on the main actor froze the app on first launch ("locked
+    /// up on first startup" review reports). A dedicated background ModelContext
+    /// writes to the same persistent store; the main context sees the rows on its
+    /// next fetch.
+    func ensureSeedLoaded(container: ModelContainer, near: CLLocationCoordinate2D?) async {
+        // V4: grew the seed from ~7.7k clustered cameras to ~148k nationwide, so
+        // every user sees cameras near them without waiting on the Overpass API.
+        let key = "seedDataLoadedV4"
+        if UserDefaults.standard.bool(forKey: key) {
+            seedReady = true
             return
         }
 
-        guard let url = Bundle.main.url(forResource: "SeedCameras", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let seeds = try? JSONDecoder().decode([SeedCamera].self, from: data)
-        else { return }
+        // Import in two phases inside ONE background context: the user's region
+        // first (so the map paints in under a second), then the rest of the country
+        // in the background. The caller is resumed after phase one.
+        let priorityCenter = near
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            Task.detached(priority: .userInitiated) {
+                let ctx = ModelContext(container)
 
-        // Insert in autorelease-batched chunks with periodic saves. Keeps peak
-        // memory flat and lets SwiftData flush as it goes, so a ~7.7k first-launch
-        // seed doesn't spike memory or stall on one giant save.
-        var count = 0
-        for seed in seeds {
-            autoreleasepool {
-                let cam = Camera(
-                    latitude: seed.lat,
-                    longitude: seed.lng,
-                    facingDirection: seed.facing,
-                    ownerType: OwnerType(rawValue: seed.ownerType) ?? .unknown,
-                    ownerName: seed.ownerName,
-                    verificationCount: seed.verifications,
-                    confidenceScore: seed.confidence,
-                    dataRetentionDays: seed.retentionDays,
-                    sourceType: SourceType(rawValue: seed.source) ?? .publicRecords,
-                    sourceURL: seed.sourceURL,
-                    streetAddress: seed.address,
-                    city: seed.city,
-                    state: seed.state
-                )
-                context.insert(cam)
+                guard let url = Bundle.main.url(forResource: "SeedCameras", withExtension: "json"),
+                      let data = try? Data(contentsOf: url),
+                      let seeds = try? JSONDecoder().decode([SeedCamera].self, from: data)
+                else { cont.resume(); return }
+
+                // A returning user may already hold the old seed and/or synced
+                // cameras. Load their coarse positions (and OSM ids) so the new seed
+                // is added WITHOUT creating duplicate pins. Fresh installs get an
+                // empty set here (fast path).
+                var seenOSM = Set<Int64>()
+                var seenCells = Set<Int64>()
+                var descriptor = FetchDescriptor<Camera>()
+                descriptor.propertiesToFetch = [\.latitude, \.longitude, \.osmNodeID]
+                descriptor.fetchLimit = 500_000
+                let existing = (try? ctx.fetch(descriptor)) ?? []
+                for cam in existing {
+                    if let o = cam.osmNodeID, o != 0 { seenOSM.insert(o) }
+                    seenCells.insert(Self.cellKey(cam.latitude, cam.longitude))
+                }
+
+                @inline(__always)
+                func insertIfNew(_ seed: SeedCamera) {
+                    if seenOSM.contains(seed.o) { return }
+                    let cell = Self.cellKey(seed.la, seed.ln)
+                    if seenCells.contains(cell) { return }
+                    seenCells.insert(cell)
+                    if seed.o != 0 { seenOSM.insert(seed.o) }
+                    autoreleasepool { ctx.insert(seed.toCamera()) }
+                }
+
+                // ── Phase 1: the user's immediate region, ~1.4° (~155 km). ──
+                if let c = priorityCenter {
+                    let half = 1.4
+                    for seed in seeds
+                    where abs(seed.la - c.latitude) <= half && abs(seed.ln - c.longitude) <= half {
+                        insertIfNew(seed)
+                    }
+                    try? ctx.save()
+                }
+                // Let the map load the user's area now; the rest continues below.
+                cont.resume()
+
+                // ── Phase 2: the rest of the country, batched. ──
+                var count = 0
+                for seed in seeds {
+                    insertIfNew(seed)
+                    count += 1
+                    if count % 2000 == 0 { try? ctx.save() }
+                }
+                try? ctx.save()
+                UserDefaults.standard.set(true, forKey: key)
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    self.seedReady = true
+                    if let ctx = self.modelContext { self.countCameras(context: ctx) }
+                }
             }
-            count += 1
-            if count % 1000 == 0 { try? context.save() }
         }
+    }
 
-        try? context.save()
-        UserDefaults.standard.set(true, forKey: key)
+    /// Coarse ~20m grid key used to dedupe seed cameras against existing rows
+    /// without an O(n) fetch per candidate.
+    nonisolated private static func cellKey(_ lat: Double, _ lng: Double) -> Int64 {
+        let r = 0.0002  // ~22m
+        let row = Int64((lat / r).rounded())
+        let col = Int64((lng / r).rounded())
+        return row &* 1_000_000 &+ col
     }
 
     // MARK: - Overpass Sync
@@ -130,20 +173,53 @@ final class SyncManager: ObservableObject {
     }
 }
 
-// MARK: - Seed JSON model
+// MARK: - Seed JSON model (compact nationwide seed)
 
+/// Compact on-disk record. Short keys keep the ~148k-row bundle small:
+/// la = latitude, ln = longitude, d = facing degrees, o = OSM node id,
+/// on = operator/owner name (only when known).
 struct SeedCamera: Decodable {
-    let lat: Double
-    let lng: Double
-    let facing: Double?
-    let ownerType: String
-    let ownerName: String?
-    let verifications: Int
-    let confidence: Double
-    let retentionDays: Int?
-    let source: String
-    let sourceURL: String?
-    let address: String?
-    let city: String?
-    let state: String?
+    let la: Double
+    let ln: Double
+    let d: Double?
+    let o: Int64
+    let on: String?
+
+    func toCamera() -> Camera {
+        Camera(
+            latitude: la,
+            longitude: ln,
+            facingDirection: d,
+            fieldOfViewDegrees: 75,
+            ownerType: SeedCamera.ownerType(for: on),
+            ownerName: on,
+            confidenceScore: 0.7,
+            cameraModel: nil,
+            mountType: .unknown,
+            dataRetentionDays: nil,
+            sourceType: .osmData,
+            osmNodeID: o
+        )
+    }
+
+    /// Best-effort owner classification from the operator name so pins are
+    /// colour-coded and the owner filter works.
+    static func ownerType(for name: String?) -> OwnerType {
+        guard let n = name?.lowercased() else { return .unknown }
+        if n.contains("state police") || n.contains("highway patrol")
+            || n.contains("state patrol") || n.contains("dps")
+            || n.contains("department of public safety") { return .statePolice }
+        if n.contains("sheriff") { return .sheriffDept }
+        if n.contains("police") || n.contains(" pd") || n.hasSuffix("pd")
+            || n.contains("constable") { return .municipalPolice }
+        if n.contains("fbi") || n.contains("dhs") || n.contains("cbp")
+            || n.contains("ice") || n.contains("federal") { return .federalAgency }
+        if n.contains("university") || n.contains("college")
+            || n.contains("school") { return .school }
+        let retail = ["lowe", "home depot", "walmart", "target", "costco",
+                      "kroger", "meijer", "mall", "hoa", "homeowners",
+                      "apartment", "property", "casino", "resort", "store"]
+        if retail.contains(where: { n.contains($0) }) { return .privateBusiness }
+        return .unknown
+    }
 }

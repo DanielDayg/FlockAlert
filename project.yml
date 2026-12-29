@@ -59,8 +59,8 @@ targets:
         CFBundleName: Flock Alert
         CFBundleDisplayName: Flock Alert
         CFBundleIdentifier: com.flockalert.app
-        CFBundleShortVersionString: "1.5.0"
-        CFBundleVersion: "24"
+        CFBundleShortVersionString: "1.6.0"
+        CFBundleVersion: "27"
         LSRequiresIPhoneOS: true
         # NOTE: do NOT require "gps" here — WiFi-only iPads lack a GPS receiver, so
         # requiring it blocks installation on those devices and gets the app rejected
@@ -130,8 +130,8 @@ targets:
         CFBundleName: FlockAlert Widget
         CFBundleDisplayName: FlockAlert Widget
         CFBundleIdentifier: com.flockalert.app.widget
-        CFBundleShortVersionString: "1.5.0"
-        CFBundleVersion: "24"
+        CFBundleShortVersionString: "1.6.0"
+        CFBundleVersion: "27"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

@@ -50,13 +50,15 @@ struct CityClusterPin: View {
             .onAppear  { pulse = true  }
             .onDisappear { pulse = false }
 
-            // ── City name ─────────────────────────────────────────────
-            Text(cluster.city.uppercased())
-                .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                .foregroundStyle(.white)
-                .tracking(0.5)
-                .shadow(color: .black.opacity(0.9), radius: 3, y: 1)
-                .lineLimit(1)
+            // ── City name (only when we actually know it) ─────────────
+            if !cluster.city.isEmpty {
+                Text(cluster.city.uppercased())
+                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .tracking(0.5)
+                    .shadow(color: .black.opacity(0.9), radius: 3, y: 1)
+                    .lineLimit(1)
+            }
         }
     }
 }

@@ -26,9 +26,28 @@ final class MapViewModel: ObservableObject {
     private let maxVisiblePins = 100
     private let capPinsSpanThreshold: Double = 0.08   // ~9 km, start capping to nearest 100
 
-    // Spatial grid, O(1) proximity lookups instead of scanning all cameras
+    // Spatial grid, O(1) proximity lookups instead of scanning all cameras.
+    // With a ~148k-row nationwide store we never load everything into memory;
+    // the grid holds only the cameras near the region the map is showing.
     private var spatialGrid: SpatialGrid = SpatialGrid()
     private var allCameras: [Camera] = []
+
+    // A SECOND grid scoped to the user's physical location, kept loaded as they
+    // move so proximity alerts, geofences and the widget count keep working even
+    // when the map is panned to a different part of the country.
+    private var proximityGrid: SpatialGrid = SpatialGrid()
+    private var proximityCenter: CLLocationCoordinate2D?
+
+    // How far around a focus point we pull cameras into the map grid. 1.2° is
+    // ~130 km; the densest metros hold well under the fetch cap in that radius.
+    private let loadHalfSpanDeg: Double = 1.2
+    private let regionFetchLimit = 16000
+    private let proximityHalfSpanDeg: Double = 0.25   // ~27 km around the user
+    private let proximityFetchLimit = 6000
+    /// Centre of the cameras currently in the map grid; triggers a reload once
+    /// the map is panned more than ~65 km away from it.
+    private var loadedCenter: CLLocationCoordinate2D?
+    private let defaultUSCenter = CLLocationCoordinate2D(latitude: 39.5, longitude: -98.35)
 
     private var modelContext: ModelContext?
     private weak var appState: AppState?
@@ -58,36 +77,64 @@ final class MapViewModel: ObservableObject {
         bindLocationUpdates(appState: appState)
         setupRegionDebounce()
 
-        // Load cameras off main thread immediately
-        Task.detached(priority: .userInitiated) { [weak self] in
-            await self?.loadCamerasBackground(context: modelContext)
-        }
-
+        let startCenter = appState.userLocation?.coordinate ?? defaultUSCenter
         if let loc = appState.userLocation {
             centerOnUserIfNeeded(loc)
-            Task { await syncAndReload(center: loc.coordinate, radiusKm: 10) }
+        }
+
+        // Import the bundled nationwide seed on a background context (never blocks
+        // the UI), then load the cameras around wherever the map is pointed so pins
+        // appear the instant the data lands.
+        Task { [weak self] in
+            guard let self else { return }
+            let seedFocus = self.appState?.userLocation?.coordinate ?? self.lastRegion?.center
+            await self.syncManager.ensureSeedLoaded(container: modelContext.container, near: seedFocus)
+            let center = self.lastRegion?.center ?? self.appState?.userLocation?.coordinate ?? startCenter
+            await self.loadCameras(around: center)
+            // Top up with fresh Overpass data for the user's immediate area.
+            if let loc = self.appState?.userLocation {
+                await self.syncAndReload(center: loc.coordinate, radiusKm: 10)
+            }
         }
     }
 
-    // MARK: - Camera Loading (background)
+    // MARK: - Camera Loading (region-scoped)
 
-    private func loadCamerasBackground(context: ModelContext) async {
-        var descriptor = FetchDescriptor<Camera>(predicate: #Predicate { $0.isActive })
-        descriptor.fetchLimit = 10000
+    /// Pulls the cameras within ~130 km of `center` from the store and rebuilds the
+    /// map grid. Bounded by `regionFetchLimit`, so memory stays flat no matter how
+    /// large the nationwide store grows.
+    private func loadCameras(around center: CLLocationCoordinate2D) async {
+        guard let context = modelContext else { return }
+        let half = loadHalfSpanDeg
+        let minLat = center.latitude - half
+        let maxLat = center.latitude + half
+        let minLng = center.longitude - half
+        let maxLng = center.longitude + half
+
+        var descriptor = FetchDescriptor<Camera>(predicate: #Predicate { cam in
+            cam.isActive &&
+            cam.latitude >= minLat && cam.latitude <= maxLat &&
+            cam.longitude >= minLng && cam.longitude <= maxLng
+        })
+        descriptor.fetchLimit = regionFetchLimit
         let cameras = (try? context.fetch(descriptor)) ?? []
 
-        // Build spatial grid off main thread
         let grid = SpatialGrid()
         grid.build(cameras: cameras)
+        self.allCameras = cameras
+        self.spatialGrid = grid
+        self.loadedCenter = center
+        self.totalCameraCount = syncManager.totalCameraCount
+        self.refreshVisibleForCurrentRegion()
+    }
 
-        await MainActor.run {
-            self.allCameras = cameras
-            self.spatialGrid = grid
-            self.totalCameraCount = cameras.count
-            // Recompute pins for the region that's actually on screen, so a finished
-            // sync refreshes the CURRENT view in place instead of blanking the pins.
-            self.refreshVisibleForCurrentRegion()
-        }
+    /// True once the map has panned far enough from the loaded cameras that we
+    /// should pull in the new area.
+    private func needsRegionReload(for center: CLLocationCoordinate2D) -> Bool {
+        guard let loaded = loadedCenter else { return true }
+        let threshold = loadHalfSpanDeg * 0.5   // ~65 km
+        return abs(center.latitude - loaded.latitude) > threshold
+            || abs(center.longitude - loaded.longitude) > threshold
     }
 
     func refreshForRegion(_ region: MKCoordinateRegion) {
@@ -142,33 +189,42 @@ final class MapViewModel: ObservableObject {
         }
     }
 
-    // Groups cameras by city and computes a centroid + count for each
+    // Groups cameras into geographic cells and computes a centroid + count for
+    // each. Grouping by position (not city name) keeps cluster bubbles spread
+    // across the map even though the nationwide seed carries no city labels; when
+    // a camera in the cell does have a city name (e.g. a community report) we use
+    // it, otherwise the bubble just shows its count.
     private func buildClusters(near center: CLLocationCoordinate2D, latDelta: Double, lngDelta: Double) -> [CityCluster] {
-        // Use a wider window so cities near the edge still show
+        // Use a wider window so clusters near the edge still show
         let nearby = spatialGrid.cameras(near: center, latDelta: latDelta * 2.0, lngDelta: lngDelta * 2.0)
         let filtered = applyActiveFilters(to: nearby)
 
-        // Group by city name (nil → use grid cell label)
-        var groups: [String: [Camera]] = [:]
+        // Cell size scales with zoom so you get a readable number of bubbles at
+        // any altitude (coarser when zoomed way out, finer when closer in).
+        let cellDeg = max(0.08, min(0.5, latDelta * 0.5))
+
+        struct CellKey: Hashable { let r: Int; let c: Int }
+        var groups: [CellKey: [Camera]] = [:]
         for cam in filtered {
-            let key = [cam.city, cam.state].compactMap { $0 }.joined(separator: ", ")
-            let label = key.isEmpty ? "Unknown" : key
-            groups[label, default: []].append(cam)
+            let k = CellKey(r: Int((cam.latitude / cellDeg).rounded()),
+                            c: Int((cam.longitude / cellDeg).rounded()))
+            groups[k, default: []].append(cam)
         }
 
-        return groups.compactMap { label, cams -> CityCluster? in
+        return groups.compactMap { _, cams -> CityCluster? in
             guard !cams.isEmpty else { return nil }
             let avgLat = cams.map(\.latitude).reduce(0, +) / Double(cams.count)
             let avgLng = cams.map(\.longitude).reduce(0, +) / Double(cams.count)
-            let parts = label.components(separatedBy: ", ")
+            let city  = cams.first(where: { ($0.city?.isEmpty == false) })?.city ?? ""
+            let state = cams.first(where: { ($0.state?.isEmpty == false) })?.state ?? ""
             return CityCluster(
-                id: label,
-                city: parts.first ?? label,
-                state: parts.count > 1 ? parts.last! : "",
+                id: "\(Int(avgLat * 1000)),\(Int(avgLng * 1000))",
+                city: city,
+                state: state,
                 coordinate: CLLocationCoordinate2D(latitude: avgLat, longitude: avgLng),
                 count: cams.count
             )
-        }.sorted { $0.count > $1.count }  // biggest cities on top
+        }.sorted { $0.count > $1.count }  // biggest clusters on top
     }
 
     // MARK: - Background Prefetch
@@ -350,19 +406,48 @@ final class MapViewModel: ObservableObject {
             // Throttle more aggressively, proximity check only every 5 seconds
             .throttle(for: .seconds(5), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] loc in
-                self?.centerOnUserIfNeeded(loc)
-                // Run proximity check off main thread
-                Task.detached(priority: .utility) { [weak self] in
-                    await self?.updateProximityBackground(location: loc)
-                }
+                guard let self else { return }
+                self.centerOnUserIfNeeded(loc)
+                Task { await self.refreshProximity(for: loc) }
             }
             .store(in: &cancellables)
     }
 
-    private func updateProximityBackground(location: CLLocation) async {
-        // Use spatial grid to get only nearby cameras, fast
-        let radius = appState?.alertRadiusMetres ?? 152
-        let nearby = spatialGrid.cameras(
+    /// Proximity, geofencing and the widget count run off a grid scoped to the
+    /// user's PHYSICAL location, reloaded as they travel. Keeping it separate from
+    /// the map grid means alerts keep firing even while the map is panned to a
+    /// different city, and the grid stays tiny regardless of the nationwide store.
+    @MainActor
+    private func refreshProximity(for location: CLLocation) async {
+        guard let appState, let context = modelContext else { return }
+
+        // Reload the proximity grid when the user travels more than ~14 km from
+        // where it was last centred, so coverage stays ahead of them.
+        let needsReload = proximityCenter.map {
+            abs(location.coordinate.latitude  - $0.latitude)  > proximityHalfSpanDeg * 0.5 ||
+            abs(location.coordinate.longitude - $0.longitude) > proximityHalfSpanDeg * 0.5
+        } ?? true
+        if needsReload {
+            let half = proximityHalfSpanDeg
+            let minLat = location.coordinate.latitude - half
+            let maxLat = location.coordinate.latitude + half
+            let minLng = location.coordinate.longitude - half
+            let maxLng = location.coordinate.longitude + half
+            var d = FetchDescriptor<Camera>(predicate: #Predicate { cam in
+                cam.isActive &&
+                cam.latitude >= minLat && cam.latitude <= maxLat &&
+                cam.longitude >= minLng && cam.longitude <= maxLng
+            })
+            d.fetchLimit = proximityFetchLimit
+            let cams = (try? context.fetch(d)) ?? []
+            let g = SpatialGrid()
+            g.build(cameras: cams)
+            proximityGrid = g
+            proximityCenter = location.coordinate
+        }
+
+        let radius = appState.alertRadiusMetres
+        let nearby = proximityGrid.cameras(
             near: location.coordinate,
             latDelta: 0.05,   // ~5.5 km
             lngDelta: 0.05
@@ -371,40 +456,35 @@ final class MapViewModel: ObservableObject {
         var nearest: Camera?
         var minDist = Double.infinity
         for cam in nearby {
-            let d = location.distance(from: cam.clLocation)
-            if d < minDist { minDist = d; nearest = cam }
+            let dd = location.distance(from: cam.clLocation)
+            if dd < minDist { minDist = dd; nearest = cam }
         }
 
         let showNearest  = minDist <= radius * 3 ? nearest  : nil
         let showDistance = minDist <= radius * 3 ? minDist  : nil
 
-        // Sort only the nearby slice for geofencing (fast)
         let fenceList = nearby
             .sorted { location.distance(from: $0.clLocation) < location.distance(from: $1.clLocation) }
 
         // Real "cameras near you" count for the home-screen widget, active
-        // cameras within 5 miles. Uses a wider grid slice than the alert radius.
+        // cameras within 5 miles.
         let widgetRadiusM = 8047.0  // 5 miles
-        let wideSlice = spatialGrid.cameras(
+        let wideSlice = proximityGrid.cameras(
             near: location.coordinate,
-            latDelta: 0.16,   // ~18 km box, safely covers a 5-mile radius
+            latDelta: 0.16,
             lngDelta: 0.18
         )
         let within5Miles = wideSlice.filter {
             $0.isActive && location.distance(from: $0.clLocation) <= widgetRadiusM
         }
-        let nearbyCount = within5Miles.count
         let within5IDs = Set(within5Miles.map { $0.id })
 
         // Re-engagement: alert when new cameras get mapped within 5 miles (rate-limited).
         NewCameraWatcher.shared.evaluate(nearbyCameraIDs: within5IDs)
 
-        await MainActor.run { [weak self] in
-            guard let self, let appState = self.appState else { return }
-            appState.updateNearestCamera(showNearest, distance: showDistance)
-            appState.updateWidgetNearbyCount(nearbyCount)
-            appState.geofenceManager.refresh(with: Array(fenceList.prefix(20)), radius: radius)
-        }
+        appState.updateNearestCamera(showNearest, distance: showDistance)
+        appState.updateWidgetNearbyCount(within5Miles.count)
+        appState.geofenceManager.refresh(with: Array(fenceList.prefix(20)), radius: radius)
     }
 
     private func bindSyncState() {
@@ -412,9 +492,11 @@ final class MapViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
                 self?.syncState = state
-                if case .done = state, let ctx = self?.modelContext {
-                    Task.detached(priority: .background) { [weak self] in
-                        await self?.loadCamerasBackground(context: ctx)
+                if case .done(let inserted) = state, inserted > 0 {
+                    Task { [weak self] in
+                        guard let self else { return }
+                        let center = self.lastRegion?.center ?? self.loadedCenter ?? self.defaultUSCenter
+                        await self.loadCameras(around: center)
                     }
                 }
             }
@@ -423,13 +505,28 @@ final class MapViewModel: ObservableObject {
         syncManager.$totalCameraCount
             .receive(on: DispatchQueue.main)
             .assign(to: &$totalCameraCount)
+
+        // When the full nationwide seed finishes importing, reload the area the
+        // map is showing so freshly imported cameras appear without a relaunch.
+        syncManager.$seedReady
+            .receive(on: DispatchQueue.main)
+            .filter { $0 }
+            .sink { [weak self] _ in
+                guard let self else { return }
+                let center = self.lastRegion?.center ?? self.loadedCenter
+                    ?? self.appState?.userLocation?.coordinate ?? self.defaultUSCenter
+                Task { await self.loadCameras(around: center) }
+            }
+            .store(in: &cancellables)
     }
 
     private func syncAndReload(center: CLLocationCoordinate2D, radiusKm: Double) async {
-        await syncManager.syncRegion(center: center, radiusKm: radiusKm)
-        if let ctx = modelContext {
-            await loadCamerasBackground(context: ctx)
+        // Show local cameras for the new area immediately, then fold in anything
+        // fresh from Overpass (a successful sync reloads again via bindSyncState).
+        if needsRegionReload(for: center) {
+            await loadCameras(around: center)
         }
+        await syncManager.syncRegion(center: center, radiusKm: radiusKm)
     }
 
     /// User-triggered retry after a failed sync (all Overpass mirrors were busy).
