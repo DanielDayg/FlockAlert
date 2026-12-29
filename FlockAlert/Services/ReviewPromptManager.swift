@@ -3,7 +3,7 @@ import UIKit
 import Foundation
 
 /// Tracks proximity-alert triggers and shows the App Store review prompt
-/// after the user has had 3 real camera alerts — a natural "aha moment."
+/// after the user has had 3 real camera alerts, a natural "aha moment."
 ///
 /// After the prompt is shown, `isReviewGranted` returns true, which
 /// SubscriptionManager uses to grant free Supporter-level access.
@@ -27,7 +27,7 @@ final class ReviewPromptManager {
     // MARK: - Public API
 
     /// True after the review prompt has been shown (regardless of whether
-    /// the user actually left a review — Apple doesn't tell us).
+    /// the user actually left a review, Apple doesn't tell us).
     var isReviewGranted: Bool {
         UserDefaults.standard.bool(forKey: Keys.reviewGranted)
     }
@@ -45,7 +45,7 @@ final class ReviewPromptManager {
         }
     }
 
-    /// Called from the paywall — grants free access immediately then shows the review prompt.
+    /// Called from the paywall, grants free access immediately then shows the review prompt.
     func requestReviewFromPaywall() {
         UserDefaults.standard.set(true, forKey: Keys.hasPrompted)
         UserDefaults.standard.set(true, forKey: Keys.reviewGranted)

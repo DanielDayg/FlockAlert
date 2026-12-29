@@ -1,6 +1,6 @@
 import AVFoundation
 
-// Synthesises a short two-note bird chirp entirely in memory — no audio file needed.
+// Synthesises a short two-note bird chirp entirely in memory, no audio file needed.
 // Call chirp() from any thread; playback is dispatched internally.
 final class BirdChirpPlayer {
 
@@ -16,7 +16,7 @@ final class BirdChirpPlayer {
     }
 
     func chirp() {
-        // Mix with other audio — ambient category requires no background audio mode
+        // Mix with other audio, ambient category requires no background audio mode
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         try? AVAudioSession.sharedInstance().setActive(true)
 
@@ -33,7 +33,7 @@ final class BirdChirpPlayer {
         buf.frameLength = totalFrames
         let ptr = buf.floatChannelData![0]
 
-        // Two notes separated by a 60 ms gap — sounds like a canary tweet
+        // Two notes separated by a 60 ms gap, sounds like a canary tweet
         let noteDuration = 0.20   // seconds
         let noteFrames   = Int(sampleRate * noteDuration)
         let gapFrames    = Int(sampleRate * 0.060)

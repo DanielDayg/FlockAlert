@@ -150,7 +150,7 @@ struct ProPaywallView: View {
 
                     if loadFailed {
                         VStack(spacing: 6) {
-                            Text("Couldn't load prices — check your connection")
+                            Text("Couldn't load prices, check your connection")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Color.flockTextSub)
                                 .multilineTextAlignment(.center)
@@ -306,7 +306,7 @@ struct ProPaywallView: View {
 
                     // ── Required legal links (guideline 3.1.2c) ───────
                     // Functional links to the real Privacy Policy and Terms of Use
-                    // (EULA) registered on the App Store product page — Apple requires
+                    // (EULA) registered on the App Store product page, Apple requires
                     // these to open the actual documents from the purchase flow.
                     HStack(spacing: 16) {
                         if let privacy = URL(string: AppConfiguration.privacyPolicyURL) {
@@ -359,7 +359,7 @@ struct ProPaywallView: View {
             promoSuccess = true
             switch reward {
             case .guardianFree:
-                promoMessage = "Guardian access unlocked — thank you!"
+                promoMessage = "Guardian access unlocked, thank you!"
                 subscriptionManager.objectWillChange.send()
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 dismiss()
@@ -373,7 +373,7 @@ struct ProPaywallView: View {
             promoMessage = "This code has already been redeemed on this device."
         case .invalid:
             promoSuccess = false
-            promoMessage = "Invalid code — check for typos and try again."
+            promoMessage = "Invalid code, check for typos and try again."
         }
     }
 }

@@ -65,7 +65,7 @@ final class RouteViewModel: ObservableObject {
 
     func planRoutes(to destination: MKMapItem, from userLocation: CLLocation?, cameras: [Camera]) async {
         guard let userLocation else {
-            errorMessage = "LOCATION UNKNOWN — ENABLE GPS TO EVADE THE GRID"
+            errorMessage = "LOCATION UNKNOWN, ENABLE GPS TO EVADE THE GRID"
             return
         }
 
@@ -107,7 +107,7 @@ final class RouteViewModel: ObservableObject {
                 }
             }
         } catch {
-            errorMessage = "ROUTE CALCULATION FAILED — THE GRID PERSISTS"
+            errorMessage = "ROUTE CALCULATION FAILED, THE GRID PERSISTS"
         }
 
         isRouting = false
@@ -599,7 +599,7 @@ private struct RouteCard: View {
         .buttonStyle(.plain)
     }
 
-    // Hack to show "X eyes avoided" — RouteCard needs context of worst route
+    // Hack to show "X eyes avoided", RouteCard needs context of worst route
     // We reach this value via the parent's sorted order: the last route is worst
     private var worstCount: Int? { nil } // resolved by caller context if needed
 }

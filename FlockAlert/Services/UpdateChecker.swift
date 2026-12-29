@@ -3,14 +3,14 @@ import UIKit
 import UserNotifications
 
 /// Checks the App Store for a newer version and nudges existing users to update.
-/// Uses Apple's public iTunes lookup endpoint — no backend required.
+/// Uses Apple's public iTunes lookup endpoint, no backend required.
 @MainActor
 final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
 
     @Published var updateAvailable = false
     @Published var latestVersion: String?
-    /// Dismissed for this launch only — reappears next launch until the user updates.
+    /// Dismissed for this launch only, reappears next launch until the user updates.
     @Published var dismissedThisSession = false
 
     private init() {}
@@ -39,16 +39,16 @@ final class UpdateChecker: ObservableObject {
                 await postUpdateNotificationIfNeeded(for: storeVersion)
             }
         } catch {
-            // Silent — a failed check just means no nudge this launch.
+            // Silent, a failed check just means no nudge this launch.
         }
     }
 
     /// Posts a single local notification per new App Store version, so users who
     /// don't open the app often still get nudged from Notification Center. Local
-    /// only — no push backend or APNs required. Complements the in-app banner.
+    /// only, no push backend or APNs required. Complements the in-app banner.
     private func postUpdateNotificationIfNeeded(for version: String) async {
         let defaults = UserDefaults.standard
-        // One notification per version — never nag on repeat launches.
+        // One notification per version, never nag on repeat launches.
         guard defaults.string(forKey: notifiedVersionKey) != version else { return }
 
         let center = UNUserNotificationCenter.current()
@@ -70,7 +70,7 @@ final class UpdateChecker: ObservableObject {
             try await center.add(request)
             defaults.set(version, forKey: notifiedVersionKey)
         } catch {
-            // Silent — the in-app banner still covers the nudge.
+            // Silent, the in-app banner still covers the nudge.
         }
     }
 

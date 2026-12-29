@@ -32,7 +32,7 @@ final class LocationManager: NSObject, ObservableObject {
             startUpdating()
         }
         // The compass/heading sensor only feeds the on-screen map arrow, so it's
-        // useless once the app is backgrounded — keeping the magnetometer alive
+        // useless once the app is backgrounded, keeping the magnetometer alive
         // there just wastes battery. Stop it in the background, resume in foreground.
         NotificationCenter.default.addObserver(
             self, selector: #selector(appDidEnterBackground),
@@ -47,7 +47,7 @@ final class LocationManager: NSObject, ObservableObject {
     }
 
     @objc private func appDidEnterBackground() {
-        // Compass only feeds the on-screen map arrow — no point running it hidden.
+        // Compass only feeds the on-screen map arrow, no point running it hidden.
         manager.stopUpdatingHeading()
         // Drop to low-power location while backgrounded. The live map isn't visible,
         // and camera alerts fire from geofences (which are independent of this
@@ -114,6 +114,6 @@ extension LocationManager: CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // Silently handle — UI shows "location unavailable" state via nil location
+        // Silently handle, UI shows "location unavailable" state via nil location
     }
 }

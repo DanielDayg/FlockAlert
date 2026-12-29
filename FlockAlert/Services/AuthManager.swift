@@ -10,6 +10,13 @@ final class AuthManager: NSObject, ObservableObject {
 
     private var modelContext: ModelContext?
 
+    // Held strongly for the duration of a sign-in request. ASAuthorizationController
+    // does NOT reliably keep itself alive on iOS 27, so a local-only reference gets
+    // deallocated the moment signIn() returns and the sheet never presents (the
+    // "Sign in with Apple button is unresponsive" review rejection). Retaining it
+    // here keeps the request and its delegate callbacks alive until completion.
+    private var activeAuthController: ASAuthorizationController?
+
     static let shared = AuthManager()
 
     func configure(context: ModelContext) {
@@ -41,6 +48,8 @@ final class AuthManager: NSObject, ObservableObject {
         let controller = ASAuthorizationController(authorizationRequests: [request])
         controller.delegate = self
         controller.presentationContextProvider = self
+        // Retain until the delegate fires (see activeAuthController note above).
+        activeAuthController = controller
         controller.performRequests()
     }
 
@@ -150,6 +159,7 @@ extension AuthManager: ASAuthorizationControllerDelegate {
     nonisolated func authorizationController(controller: ASAuthorizationController,
                                              didCompleteWithAuthorization authorization: ASAuthorization) {
         Task { @MainActor in
+            self.activeAuthController = nil
             self.handleSignIn(result: .success(authorization))
         }
     }
@@ -157,6 +167,9 @@ extension AuthManager: ASAuthorizationControllerDelegate {
     nonisolated func authorizationController(controller: ASAuthorizationController,
                                              didCompleteWithError error: Error) {
         print("Sign in with Apple error: \(error)")
+        Task { @MainActor in
+            self.activeAuthController = nil
+        }
     }
 }
 
@@ -167,16 +180,37 @@ extension AuthManager: ASAuthorizationControllerPresentationContextProviding {
         // ASAuthorizationController may call this on the main thread in iOS 26+.
         // DispatchQueue.main.sync from the main thread causes a deadlock, so we
         // check Thread.isMainThread and only sync-dispatch when we're off it.
-        let findKeyWindow = {
-            UIApplication.shared.connectedScenes
+        let findAnchor = { () -> ASPresentationAnchor in
+            let windowScenes = UIApplication.shared.connectedScenes
                 .compactMap { $0 as? UIWindowScene }
-                .flatMap { $0.windows }
-                .first { $0.isKeyWindow } ?? UIWindow()
+                // Prefer the foreground-active scene (matters on iPad, where several
+                // scenes can be connected at once and only one is actually on screen).
+                .sorted { a, b in a.activationState.rawValue < b.activationState.rawValue }
+            let windows = windowScenes.flatMap { $0.windows }
+            // Never hand back a brand-new detached UIWindow(): the sign-in sheet has
+            // nothing real to present on, so the button looks "unresponsive" (the
+            // exact review rejection). Fall through to any visible window instead.
+            if let keyWindow = windows.first(where: { $0.isKeyWindow }) {
+                return keyWindow
+            }
+            if let visibleWindow = windows.first(where: { !$0.isHidden }) {
+                return visibleWindow
+            }
+            if let anyWindow = windows.first {
+                return anyWindow
+            }
+            // Last resort: attach a window to a real active scene so it can present.
+            if let scene = windowScenes.first {
+                let w = UIWindow(windowScene: scene)
+                w.makeKeyAndVisible()
+                return w
+            }
+            return UIWindow()
         }
         if Thread.isMainThread {
-            return findKeyWindow()
+            return findAnchor()
         } else {
-            return DispatchQueue.main.sync { findKeyWindow() }
+            return DispatchQueue.main.sync { findAnchor() }
         }
     }
 }

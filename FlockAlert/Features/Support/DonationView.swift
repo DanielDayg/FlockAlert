@@ -3,7 +3,7 @@ import SwiftData
 import CoreLocation
 import RevenueCat
 
-/// Voluntary "keep it free" support screen. Every feature in Flock Alert is free —
+/// Voluntary "keep it free" support screen. Every feature in Flock Alert is free , 
 /// this lets people chip in a monthly amount via a Rocket-Money-style slider.
 /// The slider snaps to the real donation tiers configured in RevenueCat.
 struct DonationView: View {
@@ -15,7 +15,7 @@ struct DonationView: View {
     /// Cameras within this radius (miles) count as "around you" for the support pitch.
     private let nearbyRadiusMiles = 5.0
 
-    /// Active cameras near the user — the concrete "value" behind the ask.
+    /// Active cameras near the user, the concrete "value" behind the ask.
     /// Returns nil when we have no location fix (never fabricate a number).
     private var nearbyCount: Int? {
         guard let loc = appState.userLocation else { return nil }
@@ -53,7 +53,7 @@ struct DonationView: View {
     }
 
     /// Which tier index counts as the "Most common" nudge. Anchored to the real
-    /// $2.99 tier people actually choose — NOT the middle of the range, which was
+    /// $2.99 tier people actually choose, NOT the middle of the range, which was
     /// falsely flagging the ~$9.99 tier as "most common."
     private var recommendedIndex: Int {
         guard hasRealTiers else { return 1 }  // fallbackAmounts index 1 == $3
@@ -70,13 +70,15 @@ struct DonationView: View {
 
             ScrollView {
                 VStack(spacing: 0) {
+                    // Lead with the ask so the donate controls are visible without
+                    // scrolling. Kyra's story moves below as reinforcement.
                     header
-                    founderCard
                     valueBanner
                     amountBlock
                     slider
                     impactBlock
                     ctaBlock
+                    founderCard
                     footer
                     legalFooter
                 }
@@ -103,24 +105,24 @@ struct DonationView: View {
     private var header: some View {
         VStack(spacing: 14) {
             RadarBirdMark()
-                .frame(width: 56, height: 56)
-                .padding(.top, 20)
+                .frame(width: 52, height: 52)
+                .padding(.top, 12)
 
             Text("Keep Flock Alert free")
                 .font(.system(size: 22, weight: .bold, design: .rounded))
                 .foregroundStyle(Color.flockText)
 
-            Text("Every feature is free, forever.\nIf it's worth it to you, chip in what you want — cancel anytime.")
+            Text("Every feature is free, forever. If it's worth it, chip in what you want. Cancel anytime.")
                 .font(.system(size: 14))
                 .foregroundStyle(Color.flockTextSub)
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
                 .padding(.horizontal, 8)
         }
-        .padding(.bottom, 26)
+        .padding(.bottom, 18)
     }
 
-    /// Founder's note — a real face + honest story converts far better than button
+    /// Founder's note, a real face + honest story converts far better than button
     /// copy. Uses the "founderKyra" image asset once it's added to the asset catalog;
     /// shows a tasteful placeholder until then, so this ships now.
     private var founderCard: some View {
@@ -137,7 +139,7 @@ struct DonationView: View {
                     }
                 }
             }
-            .frame(width: 84, height: 84)
+            .frame(width: 68, height: 68)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(Color.flockPrimary.opacity(0.35), lineWidth: 2))
 
@@ -153,29 +155,25 @@ struct DonationView: View {
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(18)
+        .padding(16)
         .background(Color.flockPrimary.opacity(0.06))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
                 .strokeBorder(Color.flockPrimary.opacity(0.15), lineWidth: 1)
         )
-        .padding(.bottom, 20)
+        .padding(.top, 18)
     }
 
     private var founderNote: String {
         """
-        Hi, I'm Kyra, and I own Flock Alert.
+        Hi, I'm Kyra, and I own Flock Alert. I grew up in Australia and England, watching people quietly get used to being surveilled everywhere. I'm not letting that happen here without a fight.
 
-        I was born in the US but grew up in Australia, and spent some time studying in England. What shocked me over there wasn't the cameras themselves. It was that nobody seemed to notice them anymore. Everyone had just gotten used to being watched.
-
-        Now I'm back in the US, and I don't want to watch the same thing happen here. These cameras log everywhere, without a warrant and without your consent. That's not just invasive; it's unconstitutional.
-
-        So we built Flock Alert to make them impossible to ignore, and it's free for everyone. If it's earned a spot on your phone, a few dollars keeps it free for the next person. Thank you 💙
+        The app is free for everyone. A few dollars a month keeps it that way for the next person. Thank you 💙
         """
     }
 
-    /// The concrete "value" hook — how many cameras Flock Alert is showing the
+    /// The concrete "value" hook, how many cameras Flock Alert is showing the
     /// user near them right now. Only appears when we have a real location fix.
     @ViewBuilder
     private var valueBanner: some View {
@@ -299,7 +297,7 @@ struct DonationView: View {
                     .multilineTextAlignment(.center)
             }
 
-            // One-time option — no subscription, no commitment. Opens Buy Me a Coffee.
+            // One-time option, no subscription, no commitment. Opens Buy Me a Coffee.
             if let webURL = URL(string: AppConfiguration.webDonationURL), !AppConfiguration.webDonationURL.isEmpty {
                 VStack(spacing: 6) {
                     Button {
@@ -307,7 +305,7 @@ struct DonationView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Text("☕️").font(.system(size: 17))
-                            Text("Buy me a coffee — one time")
+                            Text("Buy me a coffee, one time")
                                 .font(.system(size: 15, weight: .semibold, design: .rounded))
                         }
                         .foregroundStyle(Color.flockPrimary)
@@ -320,7 +318,7 @@ struct DonationView: View {
                                 .strokeBorder(Color.flockPrimary.opacity(0.35), lineWidth: 1)
                         )
                     }
-                    Text("No subscription — just a one-time thank-you 💙")
+                    Text("No subscription. Just a one-time thank-you 💙")
                         .font(.system(size: 11))
                         .foregroundStyle(Color.flockTextSub.opacity(0.7))
                 }
@@ -337,7 +335,7 @@ struct DonationView: View {
         VStack(spacing: 8) {
             perkRow("checkmark.seal.fill", "A Supporter badge on your profile")
             perkRow("bubble.left.and.bubble.right.fill",
-                    "A direct line to the team — ideas, questions, or partnerships")
+                    "A direct line to the team for ideas, questions, or partnerships")
             Text("The app stays 100% free either way.")
                 .font(.system(size: 12))
                 .foregroundStyle(Color.flockTextSub.opacity(0.7))
@@ -425,7 +423,7 @@ struct DonationView: View {
                     .font(.system(size: 21, weight: .bold, design: .rounded))
                     .foregroundStyle(Color.flockText)
 
-                Text("You just kept Flock Alert free for the next person who needs it, and that's the whole reason we built it. It genuinely means the world to us.\n\n— Kyra 💙")
+                Text("You just kept Flock Alert free for the next person who needs it, and that's the whole reason we built it. It genuinely means the world to us.\n\nKyra 💙")
                     .font(.system(size: 14))
                     .foregroundStyle(Color.flockTextSub)
                     .multilineTextAlignment(.center)
@@ -485,7 +483,7 @@ struct DonationView: View {
 
     private func support() async {
         guard let pkg = selectedPackage else {
-            // Real tiers aren't configured in RevenueCat yet — be honest, don't fake a charge.
+            // Real tiers aren't configured in RevenueCat yet, be honest, don't fake a charge.
             errorText = "Supporter tiers go live with the next update. Thanks for the love 💙"
             return
         }
@@ -497,7 +495,7 @@ struct DonationView: View {
             HapticManager.notification(.success)
             withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { showThanks = true }
             // The personal thank-you from Kyra stays up until the supporter taps
-            // "Done" — this moment is the reward, so we don't rush it away.
+            // "Done", this moment is the reward, so we don't rush it away.
         } catch let e as PurchaseError {
             if case .purchaseCancelled = e { return }
             errorText = e.errorDescription

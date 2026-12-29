@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A branded, shareable "surveillance near me" card. Turns every user into a
-/// distribution channel — "47 ALPR cameras track me within 2 miles" is exactly the
+/// distribution channel, "47 ALPR cameras track me within 2 miles" is exactly the
 /// kind of stat people screenshot and post. Rendered to an image and shared.
 struct SurveillanceCardView: View {
     let count: Int
@@ -37,7 +37,7 @@ struct SurveillanceCardView: View {
             Text("Find the surveillance cameras near you.")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.flockText)
-            Text("Download Flock Alert — free on the App Store")
+            Text("Download Flock Alert, free on the App Store")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Color.flockPrimary)
         }

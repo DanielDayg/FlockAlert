@@ -2,16 +2,23 @@ import Foundation
 import CoreLocation
 
 // Fetches ALPR/surveillance camera data from OpenStreetMap via Overpass API.
-// The API requires a User-Agent header — requests without one return 406.
+// The API requires a User-Agent header, requests without one return 406.
 
 struct OverpassAPIClient {
     static let shared = OverpassAPIClient()
 
-    // Ordered most-reliable first. The public Overpass API is heavily rate-limited,
-    // so we spread requests across several mirrors and retry (see fetch()).
+    // Ordered most-reliable first. The public Overpass API is heavily rate-limited
+    // and the busiest mirrors frequently return 502/504 "at capacity", so we spread
+    // requests across as many healthy mirrors as possible and retry (see fetch()).
+    // More mirrors = higher odds at least one is free at any moment.
+    // NOTE: only mirrors that serve the FULL planet are listed. Region-limited
+    // mirrors (e.g. overpass.osm.ch, overpass.osm.jp) return HTTP 200 with zero
+    // elements for US queries, which could "win" the race below and make the map
+    // look empty even though cameras exist. Those are deliberately excluded.
     private let endpoints = [
         "https://overpass.kumi.systems/api/interpreter",
         "https://overpass-api.de/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
         "https://overpass.openstreetmap.ru/api/interpreter"
     ]
@@ -19,7 +26,7 @@ struct OverpassAPIClient {
     private var session: URLSession = {
         let config = URLSessionConfiguration.default
         // Fail fast: this data loads while the user watches the map. A mirror that
-        // hasn't answered in ~18s isn't worth waiting on — another mirror (queried
+        // hasn't answered in ~18s isn't worth waiting on, another mirror (queried
         // in parallel) has almost certainly already responded.
         config.timeoutIntervalForRequest = 18
         config.timeoutIntervalForResource = 25
@@ -81,14 +88,19 @@ struct OverpassAPIClient {
         // sequentially (the old approach) meant one slow/throttled mirror could
         // stall a city load for over a minute before the next was even tried.
         // Firing them together returns as soon as the fastest healthy mirror
-        // responds — typically a few seconds. One retry pass covers the case where
-        // every mirror is momentarily rate-limited (429/504), which recovers fast.
-        for attempt in 0..<2 {
+        // responds, typically a few seconds. Up to three passes with exponential
+        // backoff (1s, 2s) cover the case where every mirror is momentarily
+        // rate-limited (429/502/504) at once, which usually clears within seconds.
+        let maxAttempts = 3
+        for attempt in 0..<maxAttempts {
             if let cameras = await raceMirrors(query: query) {
                 return cameras
             }
-            if attempt == 0 {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if attempt < maxAttempts - 1 {
+                // 1s, then 2s. Keeps the worst case under ~6s of waiting while
+                // still giving the free mirrors time to drain their queue.
+                let backoff = UInt64(1_000_000_000) << attempt
+                try? await Task.sleep(nanoseconds: backoff)
             }
         }
         throw OverpassError.noEndpointAvailable

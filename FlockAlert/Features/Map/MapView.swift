@@ -6,14 +6,29 @@ struct MapView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.modelContext) private var modelContext
 
+    // The user's own camera reports, shown as "pending" pins on their map only,
+    // until a reviewer approves them into the shared dataset in a later update.
+    @Query private var reports: [CameraReport]
+
     // ViewModel is created lazily in onAppear so we can pass the real appState
     @StateObject private var viewModel = MapViewModel()
+
+    /// Locally-reported new cameras still awaiting review.
+    private var pendingReports: [CameraReport] {
+        reports.filter { $0.reportType == .newCamera && $0.status != .rejected && $0.status != .approved }
+    }
+
+    private var isSyncing: Bool {
+        if case .syncing = viewModel.syncState { return true }
+        return false
+    }
 
     @State private var selectedCamera: Camera?
     @State private var showFilters = false
     @State private var showZoomHint = true
     @State private var showDonation = false
     @State private var shareCluster: CityCluster?
+    @State private var showPendingInfo = false
 
     var body: some View {
         ZStack {
@@ -63,6 +78,67 @@ struct MapView: View {
                 }
             }
 
+            // ── Empty state (no cameras mapped in this view yet) ───────
+            // Keeps a sparse or still-filling area from looking broken.
+            if !viewModel.isClusterMode && viewModel.visibleCameras.isEmpty
+                && selectedCamera == nil && !isSyncing && viewModel.totalCameraCount > 0 {
+                VStack {
+                    Spacer()
+                    VStack(spacing: 6) {
+                        Image(systemName: "mappin.slash")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                        Text("No cameras mapped in view")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Text("They load as you explore. Spot one? Tap Report to add it.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.white.opacity(0.75))
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 16)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .padding(.bottom, 130)
+                    .padding(.horizontal, 44)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+
+            // ── Live-data failure banner ───────────────────────────────
+            // Shows only when every Overpass mirror was busy. Cameras already
+            // synced stay on the map; this just tells the user the live refresh
+            // didn't go through and lets them try again instead of guessing.
+            if case .failed = viewModel.syncState, selectedCamera == nil {
+                VStack {
+                    Spacer()
+                    Button {
+                        viewModel.retrySync()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "exclamationmark.arrow.circlepath")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text("Live data is busy. Showing saved cameras. Tap to retry.")
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.15), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 100)
+                }
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .zIndex(4)
+            }
+
             // ── Detail Sheet ──────────────────────────────────────────
             if let camera = selectedCamera {
                 VStack {
@@ -79,6 +155,7 @@ struct MapView: View {
                 .ignoresSafeArea(edges: .bottom)
             }
         }
+        .animation(.easeInOut(duration: 0.3), value: viewModel.syncState)
         .sheet(isPresented: $showFilters) {
             FilterView(filters: $viewModel.activeFilters) { viewModel.applyFilters() }
         }
@@ -87,6 +164,11 @@ struct MapView: View {
         }
         .sheet(item: $shareCluster) { cluster in
             ShareSheet(items: [clusterShareText(cluster)])
+        }
+        .alert("Your reported camera", isPresented: $showPendingInfo) {
+            Button("Got it", role: .cancel) {}
+        } message: {
+            Text("This camera is one you reported. It shows here on your map while we review the photo, once it's confirmed, it goes live for everyone in the next update.")
         }
         .onAppear {
             viewModel.setup(appState: appState, modelContext: modelContext)
@@ -98,13 +180,13 @@ struct MapView: View {
         }
     }
 
-    /// Shareable caption when someone taps a city bubble — the count is the hook.
+    /// Shareable caption when someone taps a city bubble, the count is the hook.
     private func clusterShareText(_ c: CityCluster) -> String {
         let place = c.state.isEmpty ? c.city : "\(c.city), \(c.state)"
         return """
         📷 \(place) has \(c.count.formatted()) surveillance cameras watching you.
 
-        👁️ See the ones near you — free:
+        👁️ See the ones near you, free:
         https://flockalertapp.com
         """
     }
@@ -142,6 +224,17 @@ struct MapView: View {
                             }
                             HapticManager.impact(.light)
                         }
+                    }
+                }
+
+                // ── The user's own pending reports (their map only) ────
+                ForEach(pendingReports) { report in
+                    Annotation("", coordinate: CLLocationCoordinate2D(latitude: report.latitude, longitude: report.longitude), anchor: .center) {
+                        PendingReportPin()
+                            .onTapGesture {
+                                showPendingInfo = true
+                                HapticManager.impact(.light)
+                            }
                     }
                 }
             }

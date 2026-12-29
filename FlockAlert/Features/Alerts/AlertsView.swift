@@ -11,13 +11,25 @@ struct AlertsView: View {
     @State private var showPaywall = false
     @State private var showMap = false
 
-    /// Alert events from the last 7 days — powers the shareable weekly recap.
+    /// Alert events from the last 7 days, powers the shareable weekly recap.
     private var recentWeekEvents: [AlertEvent] {
         let weekAgo = Date().addingTimeInterval(-7 * 24 * 3600)
         return events.filter { $0.timestamp > weekAgo }
     }
     private var thisWeekCount: Int { recentWeekEvents.count }
     private var thisWeekCities: Int { Set(recentWeekEvents.compactMap { $0.cameraCity }).count }
+
+    /// Month-over-month trend: this 7-day window vs the equivalent 7-day window
+    /// four weeks ago. Real data only, nil (arrow hidden) until there's a prior
+    /// month with events to compare against, so we never invent a number.
+    private var monthTrendPercent: Int? {
+        let now = Date()
+        let priorStart = now.addingTimeInterval(-35 * 24 * 3600)
+        let priorEnd = now.addingTimeInterval(-28 * 24 * 3600)
+        let priorCount = events.filter { $0.timestamp >= priorStart && $0.timestamp < priorEnd }.count
+        guard priorCount > 0 else { return nil }
+        return Int((Double(thisWeekCount - priorCount) / Double(priorCount) * 100).rounded())
+    }
 
     var body: some View {
         NavigationStack {
@@ -55,9 +67,9 @@ struct AlertsView: View {
                         .buttonStyle(.plain)
                     }
 
-                    // ── Weekly surveillance recap — shareable ───────────
+                    // ── Weekly surveillance recap, shareable ───────────
                     if thisWeekCount > 0 {
-                        WeeklyReportShareBar(count: thisWeekCount, cities: thisWeekCities)
+                        WeeklyReportShareBar(count: thisWeekCount, cities: thisWeekCities, trendPercent: monthTrendPercent)
                     }
 
                     // ── List / Map toggle ───────────────────────────────
@@ -281,7 +293,7 @@ struct SetupHealthBanner: View {
                     icon: "location.fill",
                     color: .flockCaution,
                     title: "Enable \"Always\" Location for Background Alerts",
-                    subtitle: "Currently set to \"While Using\" — alerts won't fire when your screen is off. Tap to fix.",
+                    subtitle: "Currently set to \"While Using\", alerts won't fire when your screen is off. Tap to fix.",
                     action: { locationManager.openSettings() }
                 )
             }

@@ -192,6 +192,15 @@ struct ArticleCard: View {
                             .font(.system(size: 9, weight: .heavy, design: .monospaced))
                             .foregroundStyle(Color.flockTextSub)
                             .tracking(1)
+                        if article.isNew {
+                            Text("NEW")
+                                .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                                .foregroundStyle(Color.flockBG)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Color.flockPrimary)
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                        }
                         Spacer()
                         Text("\(article.readMinutes) min")
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
